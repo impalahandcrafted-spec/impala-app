@@ -5628,6 +5628,33 @@ if(PV60){
   },true);
 }
 
+// ================= Computer screens: smaller cards in side-scrolling rows, arrows and mouse drag (19 Dec) =================
+{ const st=document.createElement("style"); st.textContent=`
+.cartbar .btn{gap:16px}
+@media (min-width:900px){ #app .rail>.pcard{flex:0 0 204px} }
+.s60arrow{position:sticky;top:0;align-self:center;flex:none;z-index:3;width:44px;height:44px;border-radius:50%;background:var(--black);color:var(--white);border:2px solid var(--white);box-shadow:0 4px 14px rgba(0,0,0,.3);display:grid;place-items:center;font-size:20px;font-weight:800;cursor:pointer}
+.s60arrow.l{left:0;margin-right:-54px;order:-1}.s60arrow.r{right:0;margin-left:-54px;order:999}
+.s60arrow[hidden]{display:none}
+.s60drag{cursor:grab}.s60drag.on{cursor:grabbing;scroll-snap-type:none;user-select:none}
+`; document.head.appendChild(st);
+  let mouse=false; try{ mouse=matchMedia("(hover:hover) and (pointer:fine)").matches; }catch(e){}
+  const ROWS=".rail,.dayrow,.chips.catrow,.chips.gsubs";
+  const sync=r=>{ const l=r.querySelector(":scope>.s60arrow.l"), n=r.querySelector(":scope>.s60arrow.r"); if(!l||!n) return; const max=r.scrollWidth-r.clientWidth; l.hidden=r.scrollLeft<4; n.hidden=max<4||r.scrollLeft>max-4; };
+  const setup=()=>{ if(!mouse) return; for(const r of document.querySelectorAll(ROWS)){ if(r.dataset.s60row) continue; r.dataset.s60row="1"; r.classList.add("s60drag");
+      if(r.classList.contains("rail")){ for(const [c,t,a] of [["l","‹","Show earlier products"],["r","›","Show more products"]]){ const b=document.createElement("button"); b.type="button"; b.className="s60arrow "+c; b.textContent=t; b.setAttribute("aria-label",a);
+          b.addEventListener("click",e=>{ e.stopPropagation(); r.scrollBy({left:(c==="l"?-1:1)*Math.max(220,r.clientWidth*.8),behavior:"smooth"}); }); r.appendChild(b); }
+        r.addEventListener("scroll",()=>sync(r),{passive:true}); sync(r); setTimeout(()=>sync(r),400); } } };
+  const r9=render; render=function(){ const x=r9.apply(this,arguments); try{ setup(); }catch(e){} return x; };
+  // Drag a row sideways with the mouse. A drag does not count as a click on the product under it.
+  let row=null, x0=0, s0=0, moved=false;
+  document.addEventListener("mousedown",e=>{ if(!mouse||e.button!==0) return; const r=e.target.closest&&e.target.closest(ROWS); if(!r||e.target.closest("select,input,.s60arrow")||r.scrollWidth<=r.clientWidth) return; row=r; x0=e.clientX; s0=r.scrollLeft; moved=false; });
+  document.addEventListener("mousemove",e=>{ if(!row) return; const d=e.clientX-x0; if(!moved&&Math.abs(d)<6) return; moved=true; row.classList.add("on"); row.scrollLeft=s0-d; e.preventDefault(); });
+  document.addEventListener("mouseup",()=>{ if(row){ const r=row; setTimeout(()=>r.classList.remove("on"),0); } row=null; });
+  document.addEventListener("click",e=>{ if(moved){ moved=false; e.preventDefault(); e.stopPropagation(); } },true);
+  addEventListener("resize",()=>document.querySelectorAll(".rail").forEach(sync));
+  try{ setup(); }catch(e){}
+}
+
 render();
 </script>
 
