@@ -5917,6 +5917,14 @@ let BARCODES={}, barcodesRef=null, SCAN=null, ownMenu=null;
     scanResult(""); scanGot(c); });
   document.addEventListener("change",e=>{ if(e.target.id!=="scanPhoto") return; const f=e.target.files&&e.target.files[0]; e.target.value=""; scanPhoto(f); });
   document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&SCAN) scanClose(); });
+  // The "Staff only" message now offers the owner and staff the email sign in right there (hosted app only).
+  { const rsB0=renderSheet; renderSheet=function(){ const r=rsB0.apply(this,arguments);
+      if(state.sheet==="staffonly"&&window.IMPALA_CONFIG){ const sh=document.querySelector(".sheet-wrap .sheet");
+        if(sh&&!sh.querySelector("#staffSignIn")){ const b=document.createElement("button"); b.className="btn block"; b.id="staffSignIn"; b.textContent="Owner or staff: sign in with email";
+          const n=document.createElement("p"); n.className="note"; n.textContent="Sign in once with your staff email and password. This phone then stays signed in as staff.";
+          const first=sh.querySelector("button"); if(first){ sh.insertBefore(b,first); sh.insertBefore(n,first); } else { sh.appendChild(b); sh.appendChild(n); } } }
+      return r; };
+    document.addEventListener("click",e=>{ const el=e.target.closest&&e.target.closest("#staffSignIn"); if(!el) return; e.preventDefault(); e.stopPropagation(); state.sheet=null; save(); location.hash="#staff"; location.reload(); },true); }
   document.addEventListener("visibilitychange",()=>{ if(document.hidden&&SCAN&&SCAN.stream) scanClose(); });
 
   // ---- Add a product by scanning (staff) ----
