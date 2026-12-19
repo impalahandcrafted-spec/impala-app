@@ -5844,7 +5844,7 @@ if(PV60){
       if(after.some(n=>n!==ver)){ par.appendChild(soc); if(ver) par.appendChild(ver); } } };
   const rJ=render; render=function(){ const x=rJ.apply(this,arguments); try{ fix(); }catch(e){} return x; }; }
 
-// ---- Barcode scanning ----
+// ---- Barcode scanning ---- (v2)
 // Customers scan a barcode to jump to the product. Staff link each barcode to a product once (Account > Product barcodes).
 // BARCODES maps a barcode number to a product and size, e.g. {"6001234567890":"mango@350"}. Saved in settings/barcodes.
 let BARCODES={}, barcodesRef=null, SCAN=null, ownMenu=null;
@@ -6073,8 +6073,8 @@ let BARCODES={}, barcodesRef=null, SCAN=null, ownMenu=null;
     OWN=items&&typeof items==="object"?items:{};
     for(let i=PRODUCTS.length-1;i>=0;i--) if(PRODUCTS[i].own) PRODUCTS.splice(i,1);
     for(const [id,o] of Object.entries(OWN)){ if(!o||!/^x[a-z0-9]{4,16}$/.test(id)||!ownTxt(o.name,60)||!(+o.price>0)||byId(id)) continue;
-      const gs=GSUBS.find(g=>g[0]===o.sub)||GSUBS[0], sell=r2(+o.price), mp=+o.mp>0&&+o.mp<sell?r2(+o.mp):sell, name=ownTxt(o.name,60);
-      PRODUCTS.push({id,name,label:name,size:ownTxt(o.size,24)||"each",price:sell/1.15,sell,mp,kvi:"E",sub:gs[0],emo:gs[1],c:gs[2],cat:"grocery",own:true,code:ownTxt(o.code,80),off:!!o.off}); }
+      const gs=GSUBS.find(g=>g[0]===o.sub)||GSUBS[0], sell=r2(+o.price), name=ownTxt(o.name,60);
+      PRODUCTS.push({id,name,label:name,size:ownTxt(o.size,24)||"each",price:sell/1.15,sell,get mp(){ return r2(this.sell*(100-off())/100); },kvi:"E",sub:gs[0],emo:gs[1],c:gs[2],cat:"grocery",own:true,code:ownTxt(o.code,80),off:!!o.off}); }
     const has=PRODUCTS.some(p=>p.own), ci=CATS.findIndex(c=>c[0]==="grocery");
     if(has&&ci<0) CATS.push(["grocery","Groceries"]); if(!has&&ci>=0&&!GROCERIES_ON) CATS.splice(ci,1);
     if(state.cat!=="saved"&&!CATS.some(c=>c[0]===state.cat)) state.cat="fruit";
@@ -6156,7 +6156,7 @@ let BARCODES={}, barcodesRef=null, SCAN=null, ownMenu=null;
     const hit=code?bcFind(code):null;
     if(hit&&hit.p.own) return ownEdit(hit.p.id);
     if(hit){ bcGo(hit.p,hit.g,`That barcode is already on ${bcKeyName(`${hit.p.id}@${hit.g}`)}`); return; }
-    const n=state.np={id:"",code,name:"",size:"",price:"",mp:"",sub:GSUBS[0][0],stock:"",img:"",look:code&&/^\d{8,14}$/.test(code)?"busy":""};
+    const n=state.np={id:"",code,name:"",size:"",price:"",sub:GSUBS[0][0],stock:"",img:"",look:code&&/^\d{8,14}$/.test(code)?"busy":""};
     go("addproduct");
     if(n.look) ownLookup(code).then(async r=>{ if(state.np!==n) return;
       if(!r){ n.look="none"; return ownFormSync(); }
@@ -6165,7 +6165,7 @@ let BARCODES={}, barcodesRef=null, SCAN=null, ownMenu=null;
   }
   function ownEdit(id){
     const o=OWN[id], p=byId(id); if(!STAFF||!o||!p) return; const sku=id+"@1";
-    state.np={id,code:p.code,name:p.name,size:p.size==="each"&&!o.size?"":p.size,price:String(p.sell),mp:p.mp<p.sell?String(p.mp):"",sub:p.sub,stock:tracked(sku)?String(onHand(sku)):"",stock0:tracked(sku)?String(onHand(sku)):"",img:GIMG[id]||"",off:p.off,look:""};
+    state.np={id,code:p.code,name:p.name,size:p.size==="each"&&!o.size?"":p.size,price:String(p.sell),sub:p.sub,stock:tracked(sku)?String(onHand(sku)):"",stock0:tracked(sku)?String(onHand(sku)):"",img:GIMG[id]||"",off:p.off,look:""};
     go("addproduct");
   }
   function ownErr(t){ const e=$("#np-err"); if(e){ e.textContent=t; e.hidden=!t; if(t) e.scrollIntoView({block:"center"}); } }
@@ -6182,14 +6182,13 @@ let BARCODES={}, barcodesRef=null, SCAN=null, ownMenu=null;
   }
   async function ownSave(){
     const n=state.np; if(!n||!STAFF||ownBusy) return;
-    const name=ownTxt(n.name,60), size=ownTxt(n.size,24), num=v=>+String(v).replace(",",".").replace(/[^\d.]/g,""), price=r2(num(n.price)), mpIn=String(n.mp).trim(), mp=mpIn?r2(num(mpIn)):0, stIn=String(n.stock).trim(), st=Math.floor(+stIn);
+    const name=ownTxt(n.name,60), size=ownTxt(n.size,24), num=v=>+String(v).replace(",",".").replace(/[^\d.]/g,""), price=r2(num(n.price)), stIn=String(n.stock).trim(), st=Math.floor(+stIn);
     if(name.length<2) return ownErr("Please type the product name.");
     if(!(price>0)||price>100000) return ownErr("Please type the price in rand, for example 29.99.");
-    if(mpIn&&!(mp>0&&mp<=price)) return ownErr("The member price must be lower than the normal price. Leave it empty if members pay the same.");
     if(stIn&&!(st>=0&&st<100000&&/^\d+$/.test(stIn))) return ownErr("Stock must be a whole number, or leave it empty if you don't count stock.");
     if(!ownRef||!ownDb) return ownErr("Products can only be saved when the app is online.");
     const id=n.id||("x"+Date.now().toString(36)), prev=OWN[id]||{}, at=new Date().toISOString(), pv=n.imgNew&&n.img?Date.now():(+prev.pv||0), btn=$("#npSave");
-    const items={...OWN,[id]:{name,size,price,mp:mp&&mp<price?mp:0,sub:n.sub,code:n.code||"",pv,off:n.imgNew?!!n.off:!!prev.off,at:prev.at||at}};
+    const items={...OWN,[id]:{name,size,price,sub:n.sub,code:n.code||"",pv,off:n.imgNew?!!n.off:!!prev.off,at:prev.at||at}};
     ownBusy=true; if(btn){ btn.disabled=true; btn.textContent="Saving…"; }
     try{ if(n.imgNew&&n.img) await ownDb.doc("settings/prodimg-"+id).set({img:n.img,at});
       await ownRef.set({items,updatedAt:at}); }
@@ -6233,16 +6232,21 @@ let BARCODES={}, barcodesRef=null, SCAN=null, ownMenu=null;
 .np-item .btn{padding:8px 14px; font-size:12px}`;
     document.head.appendChild(css2);
 
-    // Added products are sold at the price staff typed. Members pay the member price when one was set.
+    // Added products use the same card as every other product: photo tile, size and price picker, plan price, was price and saving.
+    // Members get their plan's discount (Impala Club and Impala Gold) on the price staff typed, like on Impala's own products.
+    const pack0=pack; pack=function(p){ const h=pack0.apply(this,arguments); return p&&p.own?h.replace(/<span class="gsize">[\s\S]*?<\/span>/,""):h; };
     const grocRow0=grocRow; grocRow=function(p){ if(!p.own) return grocRow0(p);
-      const out=SOLD.has(p.id)||onHand(skuOf(p,1,1))<1, pays=memberPrice(p,1,1), less=p.mp<p.sell, got=less&&pays<p.sell;
+      const out=SOLD.has(p.id)||onHand(skuOf(p,1,1))<1, lp=p.sell, pays=memberPrice(p,1,1), top=Math.max(...Object.values(TIERS).map(t=>t.off));
       const pic=`<button class="infobtn${out?" isout":""}" data-zoom="${p.id}" aria-label="View ${esc(p.name)} larger">${pack(p,1)}${out?`<span class="oosband">Out of stock</span>`:""}</button>`;
-      return `<div class="pcard${out?" oos":""}"><div class="packbox tc-pic">${pic}${corners(p)}</div><div class="namerow"><span class="name">${esc(p.name)}</span></div><span class="size">${esc(p.size)}</span>
-        ${less&&!got&&!isBusiness()?`<span class="memline">Members pay ${R(p.mp)}</span>`:""}<div class="bottom"><span class="price num"><span class="pline"><b>${R(pays)}</b>${got?`<span class="dpill gsave">Save ${Math.max(1,Math.round((p.sell-p.mp)/p.sell*100))}%</span>`:""}</span>${got?`<s>Normal ${R(p.sell)}</s>`:""}</span>${out?notifyBtn(p):qtyCtl(p)}</div></div>`; };
+      const picker=`<label class="vh" for="cs-${p.id}">Size for ${esc(p.name)}</label><select class="cardsel" id="cs-${p.id}" data-cardsel="${p.id}"><option value="${p.id}@1" selected>${esc(p.size)} · ${R(isVisitor()||isBusiness()?lp:pays)}</option></select>`;
+      const price=isVisitor()?`<span class="price num"><span class="clubtag normtag">Normal price</span><span class="pline"><b class="clubnow">${R(lp)}</b></span>${Object.entries(TIERS).map(([k,t])=>{ const cp=r2(lp*(100-t.off)/100); return `<button class="wasrow joinrow" data-join="${k==="basic"?"club":k}" aria-label="${t.name} members pay ${R(cp)}. Join ${t.name}"><span class="clubgold pl-${k}">${t.short||t.name} ${R(cp)}</span></button>`; }).join("")}<span class="wasrow"><span class="savetxt">Save up to ${R(r2(lp*top/100))}</span></span></span>`
+        :`<span class="price num">${off()&&pays<lp?`<span class="clubtag">${tierKey()==="free"?"Impala Club":"Gold"} price</span><span class="pline"><b class="clubnow">${R(pays)}</b></span><span class="wasrow"><span class="was">${R(lp)}</span><span class="savetxt">Save ${R(r2(lp-pays))}</span></span>${tierKey()==="free"?`<button class="wasrow joinrow" data-view="${state.tier==="basic"?"paymember":"plans"}" aria-label="Impala Gold members pay ${R(r2(lp*(100-TIERS.basic.off)/100))}"><span class="clubgold pl-basic">Impala Gold ${R(r2(lp*(100-TIERS.basic.off)/100))}</span></button>`:""}`:`<span class="pline"><b>${R(pays)}</b></span>`}</span>`;
+      return `<div class="pcard${out?" oos":""}"><div class="packbox tc-pic">${pic}${corners(p)}${out?"":qtyCtl(p)}</div><div class="namerow"><span class="name">${esc(p.name)}</span></div>${picker}${stockNote(p,1,1)}
+        <div class="bottom">${price}${out?notifyBtn(p):""}</div></div>`; };
     const grocInfo0=grocInfoSheet; grocInfoSheet=function(p){ if(!p.own) return grocInfo0(p);
       return `<div class="sheet info" role="dialog" aria-modal="true" aria-labelledby="sh"><div class="grab"></div>
         <div class="infohead${isOut(p)?" oos":""}">${pack(p,1)}<div><h2 id="sh">${esc(p.name)}</h2><p class="muted">${esc(p.sub)} · ${esc(p.size)}</p>
-          <p class="num" style="margin-top:6px"><b>${R(memberPrice(p,1,1))}</b>${p.mp<p.sell?` · normal price ${R(p.sell)}, members pay ${R(p.mp)}`:""}</p>${isOut(p)?oosInfo(p):""}</div></div>
+          <p class="num" style="margin-top:6px"><b>${R(memberPrice(p,1,1))}</b>${memberPrice(p,1,1)<p.sell?` · normal price ${R(p.sell)}`:""}</p>${isOut(p)?oosInfo(p):""}</div></div>
         ${p.off&&GIMG[p.id]&&p.code?`<p class="muted" style="font-size:11.5px">Photo: Open Food Facts contributors, CC BY-SA 3.0 (openfoodfacts.org/product/${esc(p.code)}). The pack you receive may look different.</p>`:""}
         <button class="btn outline block" id="close">Close</button></div>`; };
     // While only added products are in Groceries, show just the shelves that have something on them.
@@ -6259,7 +6263,7 @@ let BARCODES={}, barcodesRef=null, SCAN=null, ownMenu=null;
           ${!ownRef?`<p class="warn">Products can only be saved when the app is online.</p>`:""}
           <div class="np-acts"><button class="btn block" data-scan="new">Scan a barcode to add a product</button><button class="btn outline block" id="npManual">Add a product without a barcode</button></div>
           <h2>Products you added</h2>
-          ${mine.length?mine.map(p=>`<div class="np-item">${pack(p,1)}<span><b>${esc(p.name)}</b><em>${esc(p.size)} · ${R(p.sell)}${p.mp<p.sell?` · members ${R(p.mp)}`:""}${tracked(p.id+"@1")?` · ${onHand(p.id+"@1")} in stock`:""}</em></span><button class="btn outline" data-npedit="${p.id}" aria-label="Change ${esc(p.name)}">Change</button></div>`).join(""):`<p class="muted">Nothing yet. Products you add will be listed here so you can change the price, photo or stock.</p>`}
+          ${mine.length?mine.map(p=>`<div class="np-item">${pack(p,1)}<span><b>${esc(p.name)}</b><em>${esc(p.size)} · ${R(p.sell)}${tracked(p.id+"@1")?` · ${onHand(p.id+"@1")} in stock`:""}</em></span><button class="btn outline" data-npedit="${p.id}" aria-label="Change ${esc(p.name)}">Change</button></div>`).join(""):`<p class="muted">Nothing yet. Products you add will be listed here so you can change the price, photo or stock.</p>`}
         </div>`; }
       const v=k=>esc(n[k]==null?"":n[k]);
       return `<div class="stack gut"><button class="link" id="npCancel" style="align-self:flex-start">← Back without saving</button>
@@ -6270,7 +6274,7 @@ let BARCODES={}, barcodesRef=null, SCAN=null, ownMenu=null;
           <label for="np-name">Product name *</label><input id="np-name" data-np="name" maxlength="60" autocomplete="off" value="${v("name")}">
           <label for="np-size">Size or pack</label><input id="np-size" data-np="size" maxlength="24" autocomplete="off" placeholder="e.g. 500g, 2L, 6 pack" value="${v("size")}">
           <label for="np-price">Price in rand *</label><input id="np-price" data-np="price" inputmode="decimal" autocomplete="off" placeholder="e.g. 29.99" value="${v("price")}">
-          <label for="np-mp">Member price in rand (only if members pay less)</label><input id="np-mp" data-np="mp" inputmode="decimal" autocomplete="off" value="${v("mp")}">
+          <p class="note" style="text-align:left;margin:0">Members get their usual discount on this price: Impala Club ${TIERS.free.off}% off and Impala Gold ${TIERS.basic.off}% off.</p>
           <label for="np-sub">Shelf</label><select id="np-sub" data-np="sub">${GSUBS.map(g=>`<option value="${esc(g[0])}"${n.sub===g[0]?" selected":""}>${esc(g[0])}</option>`).join("")}</select>
           <label for="np-stock">How many do you have in stock?</label><input id="np-stock" data-np="stock" inputmode="numeric" autocomplete="off" placeholder="Leave empty if you don't count stock" value="${v("stock")}">
           <p class="warn" id="np-err" role="alert" hidden></p>
