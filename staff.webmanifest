@@ -1,0 +1,34 @@
+{
+ "name": "Impala Back Office",
+ "short_name": "Back Office",
+ "description": "Staff app for Impala Handcrafted: orders, stock, products, staff and drivers.",
+ "start_url": "./staff.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#ffffff",
+ "theme_color": "#000000",
+ "lang": "en-ZA",
+ "categories": [
+  "business"
+ ],
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "id": "./staff.html"
+}
