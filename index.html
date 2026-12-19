@@ -5655,6 +5655,30 @@ if(PV60){
   try{ setup(); }catch(e){}
 }
 
+// ================= "Goes well with your order": 10 suggestions, ranked by what is most bought together (19 Dec) =================
+// Real orders decide the order of the row: every product in the cart votes for the products most often bought with it.
+// Until two or more orders share a pair, the row is filled with best sellers and products that match the cart.
+{ const ci0=computeInsights; computeInsights=function(){ const c=ci0.apply(this,arguments), pairs={};
+    for(const a of Object.keys(c.counts||{}).sort()){ const l=Object.entries(c.counts[a]).filter(x=>x[1]>=2).sort((x,y)=>y[1]-x[1]||x[0].localeCompare(y[0])).slice(0,10).map(x=>x[0]); if(l.length) pairs[a]=l; }
+    return {...c,pairs}; };
+  const WANT=10;
+  goesWith=function(){
+    const ids=[...new Set(Object.keys(state.cart).map(k=>parseKey(k).p).filter(Boolean).map(p=>p.id))], out=[];
+    const okP=q=>sellable(q)&&!ids.includes(q.id)&&!out.includes(q)&&!(isBusiness()&&s60Groc(q));
+    const add=id=>{ const q=byId(id); if(out.length<WANT&&okP(q)) out.push(q); };
+    const score={}; for(const id of ids) (Array.isArray(INSIGHTS.pairs[id])?INSIGHTS.pairs[id]:[]).forEach((b,i)=>{ score[b]=(score[b]||0)+Math.max(1,10-i); });
+    Object.keys(score).sort((a,b)=>score[b]-score[a]||a.localeCompare(b)).forEach(add);
+    const paired=out.length>0, cart=ids.map(byId).filter(Boolean), hasFruit=cart.some(p=>isFruit(p)), hasCrisps=cart.some(p=>p.cat==="crisps");
+    (INSIGHTS.top||[]).forEach(add);
+    tasteIds().slice(0,3).forEach(add);
+    if(hasFruit&&!hasCrisps) POPULAR.filter(id=>byId(id)&&byId(id).cat==="crisps").forEach(add);
+    if(hasCrisps&&!hasFruit) POPULAR.filter(id=>byId(id)&&isFruit(byId(id))).forEach(add);
+    POPULAR.forEach(add);
+    const cats=new Set(cart.map(p=>p.cat)); PRODUCTS.filter(p=>cats.has(p.cat)&&!s60Groc(p)).forEach(p=>add(p.id));
+    PRODUCTS.filter(p=>!s60Groc(p)).forEach(p=>add(p.id));
+    return {list:out,paired}; };
+}
+
 render();
 </script>
 
