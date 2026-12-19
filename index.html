@@ -1684,6 +1684,7 @@ const views={
       <h3 class="fh staffh">Shop setup</h3>
       <div class="menu">
         ${menuItem("settings","Shop settings",settingsMissing().length?`${settingsMissing().length} to fill in`:"Done")}
+        ${typeof ownMenu==="function"?ownMenu():""}${menuItem("barcodes","Product barcodes",`${Object.keys(BARCODES).length} linked`)}
         <button class="menuitem" id="changePin"><span>Change staff PIN</span></button>
       </div>
       <button class="btn outline block" id="staffLogout">Log out of staff area</button>`:CAN_STAFF?`<button class="btn outline block" id="staffLogin">Staff login</button>`:"";
@@ -5711,6 +5712,589 @@ if(PV60){
       menu.before(tiles); if(!menu.children.length) menu.remove();
       const after=root.querySelector(".stack>.note")||menu; if(foot.children.length) (menu.isConnected||menu.parentNode?menu:tiles).after(foot);
       const d=document.createElement("div"); d.appendChild(root); return d.innerHTML; }catch(e){ return h; } };
+}
+
+// ================= Account page, bottom part: fewer big buttons (19 Dec) =================
+// Order alerts becomes one line with a switch, Staff login becomes a small link at the very bottom,
+// and "Cancel Impala Gold" moves to the Membership page.
+{ const st=document.createElement("style"); st.textContent=`
+.s60sw{display:inline-block;width:42px;height:24px;border-radius:12px;background:var(--grey);position:relative;vertical-align:middle;flex:none}
+.s60sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
+.menu .menuitem#s60alerts::after{content:none;display:none}
+.s60sw.on{background:#22a447}.s60sw.on::after{left:21px}
+.s60quiet{align-self:center;font-size:12px;color:var(--muted);text-decoration:underline;padding:6px}
+.s60pvrow{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;font-size:12px;color:var(--muted);text-align:center}.s60pvrow .link{font-size:12px}
+`; document.head.appendChild(st);
+  const accH=views.account; views.account=function(){ const h=accH.apply(this,arguments);
+    try{ const t=document.createElement("template"); t.innerHTML=h; const root=t.content, stack=root.querySelector(".stack"); if(!stack) return h;
+      const mk=(tag,cls,id,text)=>{ const b=document.createElement(tag); b.className=cls; if(id) b.id=id; b.textContent=text; return b; };
+      let foot=root.querySelector(".s60foot");
+      // Order alerts: one line with a switch.
+      const al=root.querySelector("#s60alerts");
+      if(al){ const on=!/on$/i.test(al.textContent.trim()), box=al.closest(".gut")||al.parentNode, allow=!!root.querySelector("#s60allow"), test=!!root.querySelector("#s60testalert"); box.remove();
+        let menu=[...stack.querySelectorAll(":scope>.menu")].find(m=>!m.querySelector('[data-view="driver"],[data-view="settings"],[data-view="members"],[data-view="payments"],[data-view="stockmgr"],[data-view="driverapps"]'));
+        if(!menu){ menu=document.createElement("div"); menu.className="menu"; (root.querySelector(".s60tiles")||stack.firstElementChild).after(menu); }
+        const row=document.createElement("button"); row.className="menuitem"; row.id="s60alerts"; row.setAttribute("role","switch"); row.setAttribute("aria-checked",String(on));
+        row.innerHTML=`<span>Order alerts</span><em><i class="s60sw${on?" on":""}"></i></em>`; menu.appendChild(row);
+        if(allow||(test&&PV60)){ if(!foot){ foot=document.createElement("div"); foot.className="s60foot"; menu.after(foot); }
+          if(allow) foot.appendChild(mk("button","link","s60allow","Turn on phone notifications")); if(test&&PV60) foot.appendChild(mk("button","link","s60testalert","Send a test alert")); } }
+      // Cancel moves to the Membership page.
+      const c=root.querySelector("#cancel"); if(c) c.remove();
+      // The version label.
+      for(const n of root.querySelectorAll("p.note")) if(/^App version/.test(n.textContent)) n.textContent="App version 19 Dec";
+      // The loose links become grey rows, in the same style as the list above.
+      foot=root.querySelector(".s60foot");
+      if(foot&&foot.children.length){ const m0=root.querySelector('.menu .menuitem[data-view="legal"]'), m2=m0?m0.closest(".menu"):document.createElement("div"); m2.className="menu";
+        for(const b of [...foot.children]){ const r=document.createElement("button"); r.className="menuitem"; if(b.id) r.id=b.id; if(b.dataset.view) r.dataset.view=b.dataset.view;
+          const x=/^(.*?)(?: \((.*)\))?$/.exec(b.textContent.trim()); r.innerHTML=`<span>${esc(x[1])}</span>${x[2]?`<em>${esc(x[2])}</em>`:""}`; m2.appendChild(r); }
+        if(m0) foot.remove(); else foot.replaceWith(m2); }
+      // The last group: Sign out, Staff login and (preview only) the preview shortcuts, as tiles like the rest.
+      { const last=document.createElement("div"); last.className="menu";
+        const row=(id,label,note)=>{ const r=document.createElement("button"); r.className="menuitem"; r.id=id; r.innerHTML=`<span>${esc(label)}</span>${note?`<em>${esc(note)}</em>`:""}`; last.appendChild(r); };
+        const so=root.querySelector("#signOut"); if(so){ so.remove(); row("signOut","Sign out",""); }
+        const sl=root.querySelector("#staffLogin"); if(sl){ const wrap=sl.parentNode!==stack&&sl.parentNode.children.length===1?sl.parentNode:null; sl.remove(); if(wrap) wrap.remove(); row("staffLogin","Staff login","For Impala staff"); }
+        const pv=[...root.querySelectorAll("#pvBiz,#pvShopper,#pvStaff")];
+        if(pv.length){ const box=pv[0].closest(".gut"); for(const b of pv) row(b.id,b.textContent.trim(),"Preview only"); if(box) box.remove(); }
+        if(last.children.length) stack.appendChild(last); }
+      // "Follow us" and the version label go to the very bottom of the page.
+      { const soc=stack.querySelector(":scope>.socials"), ver=[...stack.querySelectorAll(":scope>p.note")].find(n=>/^App version/.test(n.textContent)); if(soc) stack.appendChild(soc); if(ver) stack.appendChild(ver); }
+      const d=document.createElement("div"); d.appendChild(root); return d.innerHTML; }catch(e){ return h; } };
+  const pl0=views.plans; views.plans=function(){ const h=pl0.apply(this,arguments);
+    try{ if(!(TIERS[state.tier]&&TIERS[state.tier].monthly)||isVisitor()||h.includes('id="cancel"')) return h;
+      return h+`<div class="gut" style="padding-bottom:18px;display:flex;justify-content:center"><button class="s60quiet" id="cancel">Cancel Impala Gold</button></div>`; }catch(e){ return h; } };
+}
+
+// ---- The same big-tile look for every menu list (Account page and the staff area): grey tile, line icon, bold title, grey note, two per row.
+{ const st=document.createElement("style"); st.textContent=`
+.menu.s60grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:transparent;border-radius:0}
+.menu.s60grid .menuitem{background:var(--field);border-radius:18px;padding:16px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;border:0;min-height:112px;font-size:16px;font-weight:700;text-align:left}
+.menu.s60grid .menuitem::after{content:none;display:none}
+.menu.s60grid .menuitem>span{flex:none}
+.menu.s60grid .menuitem>em{font-size:12.5px;font-weight:400;color:var(--muted)}
+.menu.s60grid .menuitem>svg{width:30px;height:30px;margin-bottom:8px;flex:none}
+@media (min-width:900px){ .menu.s60grid{grid-template-columns:repeat(4,1fr)} }
+`; document.head.appendChild(st);
+  const sv=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const P={truck:'<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17.5" cy="18" r="1.8"/>',
+    star:'<path d="M12 3l2.6 5.6 6 .8-4.4 4.2 1.1 6L12 16.800 6.700 19.600l1.100-6L3.400 9.400l6-.8z"/>',
+    doc:'<path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7M9 8h3"/>',
+    biz:'<path d="M4 20V8h10v12M14 12h6v8M7 11h1M10 11h1M7 14h1M10 14h1M7 17h1M10 17h1"/>',
+    phone:'<rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18h2"/>',
+    wheel:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.500"/><path d="M12 14.500V21M9.700 11 3.500 9M14.300 11l6.200-2"/>',
+    cup:'<path d="M7 8h10l-1.200 12H8.200zM6 8h12M10 8l1-5h3"/>',
+    bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20h4"/>',
+    box:'<path d="M3.500 8 12 3.500 20.500 8v8L12 20.500 3.500 16zM3.500 8 12 12.500 20.500 8M12 12.500v8"/>',
+    inbox:'<path d="M4 13l2.500-8h11L20 13v6H4zM4 13h5l1 2.500h4l1-2.500h5"/>',
+    repeat:'<path d="M4 11a8 8 0 0 1 14-4l2 2M20 13a8 8 0 0 1-14 4l-2-2M20 4v5h-5M4 20v-5h5"/>',
+    clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>',
+    people:'<circle cx="9" cy="8.500" r="3.200"/><path d="M3 20c0-3.300 2.700-5.500 6-5.500s6 2.200 6 5.500M16 5.500a3 3 0 0 1 0 6M18 14.800c1.800.7 3 2.400 3 5.200"/>',
+    cash:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.600"/><path d="M6.500 9.500h.01M17.500 14.500h.01"/>',
+    chart:'<path d="M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3"/>',
+    gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/>',
+    lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    chat:'<path d="M4 5h16v11H9l-5 4z"/>',
+    exit:'<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>',
+    dots:'<circle cx="6" cy="12" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="18" cy="12" r="1.600"/>'};
+  const BY={orders:"truck",driver:"truck",inbox:"inbox",repeats:"repeat",stockmgr:"box",boxes:"box",waiting:"clock",bizprices:"cash",blendreqs:"cup",recipes:"cup",members:"people",insights:"people",accounts:"biz",manageApps:"biz",
+    signOut:"exit",staffLogin:"lock",pvBiz:"biz",pvStaff:"people",pvShopper:"truck",driverapps:"wheel",drive:"wheel",driverpay:"cash",payments:"cash",myaccount:"cash",dashboard:"chart",settings:"gear",changePin:"lock",s60reviews:"chat",rewards:"star",install:"phone",legal:"doc",contact:"chat",
+    s60alerts:"bell",s60allow:"bell",s60testalert:"bell"};
+  const tiles=()=>{ for(const m of document.querySelectorAll(".menu")){ if(m.closest(".s60staff")) continue; m.classList.add("s60grid");
+      for(const b of m.querySelectorAll(":scope>.menuitem")){ if(b.querySelector(":scope>svg")) continue; const d=b.dataset, k=d.view||b.id||(d.biznav?"biz":d.tab==="plans"?"star":"");
+        b.insertAdjacentHTML("afterbegin",sv(P[BY[k]]||P[k]||P.dots)); } } };
+  const rT=render; render=function(){ const x=rT.apply(this,arguments); try{ tiles(); }catch(e){} return x; };
+  try{ tiles(); }catch(e){}
+}
+
+// ================= Cart: the sold-out choice is one small line per item, which opens a pop-up with the options (19 Dec) =================
+{ const st=document.createElement("style"); st.textContent=`
+.s60swap{margin:-4px 0 8px !important;padding:0 0 8px !important;gap:0 !important}
+.s60swl{display:flex;align-items:center;gap:6px;width:100%;text-align:left;font-size:12.5px;color:var(--muted);padding:4px 0}
+.s60swl b{color:var(--black);font-weight:700}.s60swl i{font-style:normal;margin-left:auto;font-size:18px;line-height:1}
+.s60swsheet .s60opt{margin:0}
+`; document.head.appendChild(st);
+  const SW={}; // cart key -> {name, opts:[[value,label,chosen]]}, read from the cart each time it is drawn
+  const vcI=views.cart; views.cart=function(){ const h=vcI.apply(this,arguments);
+    try{ if(!h.includes('class="s60swap"')) return h; const t=document.createElement("template"); t.innerHTML=h; for(const k of Object.keys(SW)) delete SW[k];
+      for(const box of t.content.querySelectorAll(".s60swap")){ const lab=box.querySelector(":scope>.flabel"), row=box.querySelector(":scope>.optrow"); if(!row) continue;
+        const opts=[...row.querySelectorAll("button[data-s60swap]")].map(b=>{ const d=b.dataset.s60swap, i=d.lastIndexOf("|"); return [d.slice(0,i),d.slice(i+1),b.textContent.trim(),b.getAttribute("aria-pressed")==="true"]; }); if(!opts.length) continue;
+        const key=opts[0][0], name=(row.getAttribute("aria-label")||"").replace(/^If /,"").replace(/ is sold out$/,""), cur=opts.find(o=>o[3])||opts[0];
+        SW[key]={name,opts:opts.map(o=>[o[1],o[2],o[3]])};
+        const b=document.createElement("button"); b.className="s60swl"; b.dataset.s60swopen=key; b.setAttribute("aria-label",`If ${name} is sold out: ${cur[2]}. Change`);
+        b.innerHTML=`<span>If sold out: <b>${esc(cur[2])}</b></span><i aria-hidden="true">›</i>`; if(lab) lab.remove(); row.replaceWith(b); }
+      const d=document.createElement("div"); d.appendChild(t.content); return d.innerHTML; }catch(e){ return h; } };
+  const rsI=renderSheet; renderSheet=function(){
+    if(state.sheet!=="s60swap") return rsI.apply(this,arguments);
+    const s=SW[state.swapKey], w=document.createElement("div"); w.className="sheet-wrap"; w.dataset.key="s60swap:";
+    w.innerHTML=s?`<div class="sheet s60swsheet" role="dialog" aria-modal="true" aria-labelledby="sh"><div class="grab"></div>
+      <div><span class="eyebrow">If it is sold out</span><h2 id="sh">${esc(s.name)}</h2></div>
+      ${s.opts.map(([v,l,on])=>`<button class="s60opt" data-s60swap="${esc(state.swapKey)}|${esc(v)}" aria-pressed="${on}"><i aria-hidden="true"></i><span><b>${esc(l)}</b></span></button>`).join("")}
+      <button class="btn outline block" id="close">Close</button></div>`
+      :`<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><button class="btn outline block" id="close">Close</button></div>`;
+    $("#app").appendChild(w); };
+  document.addEventListener("click",e=>{ const el=e.target.closest&&e.target.closest("button"); if(!el) return;
+    if(el.dataset.s60swopen){ state.swapKey=el.dataset.s60swopen; state.sheet="s60swap"; return render(true); }
+    if(el.dataset.s60swap&&state.sheet==="s60swap"){ state.sheet=null; render(true); } });
+}
+
+// ================= "Follow us on our pages" always sits at the very bottom of every page (19 Dec) =================
+{ const fix=()=>{ const app=document.getElementById("app"); if(!app) return;
+    for(const soc of app.querySelectorAll(".socials")){ if(soc.closest(".sheet")) continue; const par=soc.parentNode; if(!par) continue;
+      const after=[...par.children].slice([...par.children].indexOf(soc)+1);
+      const ver=after.find(n=>n.matches("p.note")&&/^App version/.test(n.textContent));
+      if(after.some(n=>n!==ver)){ par.appendChild(soc); if(ver) par.appendChild(ver); } } };
+  const rJ=render; render=function(){ const x=rJ.apply(this,arguments); try{ fix(); }catch(e){} return x; }; }
+
+// ---- Barcode scanning ----
+// Customers scan a barcode to jump to the product. Staff link each barcode to a product once (Account > Product barcodes).
+// BARCODES maps a barcode number to a product and size, e.g. {"6001234567890":"mango@350"}. Saved in settings/barcodes.
+let BARCODES={}, barcodesRef=null, SCAN=null, ownMenu=null;
+{ const BC_LOCAL="impala-barcodes", BC_LIB=(window.IMPALA_CONFIG&&window.IMPALA_CONFIG.barcodeLib)||"impala-barcode.js";
+  const BC_ICON=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 8V5a1 1 0 0 1 1-1h3M17 4h3a1 1 0 0 1 1 1v3M21 16v3a1 1 0 0 1-1 1h-3M7 20H4a1 1 0 0 1-1-1v-3M7 8v8M10.500 8v8M13.500 8v8M17 8v8"/></svg>`;
+  const css=document.createElement("style"); css.textContent=`
+.scanbtn{flex:none; display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:999px; background:var(--black); color:var(--white)}
+.scanbtn svg{width:20px; height:20px}
+.scanrow{display:flex; gap:8px; align-items:center}
+.scanrow .fakeq{flex:1; min-width:0; width:auto}
+.scanrow .scanbtn{width:46px; height:46px}
+.hv-dark .scanrow .scanbtn{background:var(--white); color:var(--black)}
+.scanwrap{position:absolute; inset:0; z-index:25; background:#000; color:#fff; display:flex; flex-direction:column; overflow-y:auto}
+@media (min-width:700px){ .scanwrap{position:fixed; background:rgba(0,0,0,.92); align-items:center} .scanbox{max-width:440px} }
+.scanbox{width:100%; display:flex; flex-direction:column; gap:12px; padding:14px 16px 22px}
+.scanhead{display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:16px}
+.scanhead .btn{padding:8px 14px}
+.scanview{position:relative; background:#111; border-radius:14px; overflow:hidden; aspect-ratio:4/3}
+.scanview video{width:100%; height:100%; object-fit:cover; display:block}
+.scanframe{position:absolute; left:9%; right:9%; top:28%; bottom:28%; border:3px solid var(--plus); border-radius:12px; box-shadow:0 0 0 2000px rgba(0,0,0,.35)}
+.scanmsg{position:absolute; left:10px; right:10px; bottom:10px; margin:0; text-align:center; font-size:13px; font-weight:700; background:rgba(0,0,0,.7); border-radius:10px; padding:8px 10px}
+.scanview.nocam{aspect-ratio:auto} .scanview.nocam video,.scanview.nocam .scanframe{display:none} .scanview.nocam .scanmsg{position:static; background:transparent; padding:18px 14px; font-size:14px}
+.scanhint{margin:0; font-size:13.5px; color:#cfcfcf; text-align:center}
+.scanacts{display:flex; gap:8px; flex-wrap:wrap; justify-content:center}
+.scanacts .btn{flex:1; min-width:150px; cursor:pointer}
+.scanmanual{display:flex; flex-direction:column; gap:6px; font-size:13.5px}
+.scanmanual div{display:flex; gap:8px}
+.scanmanual input{flex:1; min-width:0; border:0; border-radius:999px; padding:11px 16px; font:inherit; font-size:16px; background:#fff; color:#000}
+.scanres{background:#fff; color:#000; border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:10px; font-size:14.5px}
+.scanres b{font-size:16px}
+.scanhit{outline:3px solid var(--plus); outline-offset:3px; border-radius:14px; transition:outline-color .3s}
+.bc-pend{display:flex; flex-direction:column; gap:6px; background:var(--black); color:var(--white); border-radius:12px; padding:12px 14px; font-size:14px}
+.bc-pend .link{color:var(--white); align-self:flex-start}
+.bc-card{background:var(--field); border-radius:14px; padding:12px 14px; display:flex; flex-direction:column; gap:8px}
+.bc-card>b{font-size:15px}
+.bc-row{display:flex; align-items:center; gap:10px; border-top:1px solid var(--grey); padding-top:8px; font-size:14px}
+.bc-row .bc-size{font-weight:700; min-width:74px}
+.bc-row .bc-codes{flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; color:var(--muted)}
+.bc-row .bc-code{display:flex; align-items:center; gap:8px; color:var(--black); font-variant-numeric:tabular-nums; word-break:break-all}
+.bc-row .btn{padding:8px 14px; font-size:12px; flex:none}`;
+  document.head.appendChild(css);
+
+  const bcNorm=raw=>{ const s=String(raw==null?"":raw).trim(), d=s.replace(/[\s-]/g,""); if(/^\d+$/.test(d)) return d.length===12?"0"+d:d; return s.slice(0,80); };
+  const bcOk=c=>/^\d+$/.test(c)?c.length>=6&&c.length<=18:c.length>=3;
+  const bcKeyName=k=>{ const {p,g}=parseKey(k); return p?`${p.name} ${isGroc(p)?p.size:sizesFor(p).length>1||isMix(p)?(sizesFor(p).find(s=>s[0]===g)||["",""])[1]:""}`.trim():"a product that is no longer in the shop"; };
+  function bcFind(code){
+    const k=BARCODES[code]; if(k){ const {p,g}=parseKey(k); if(p) return {p,g}; }
+    try{ const gid=Object.keys(GCODE).find(id=>GCODE[id]===code); if(gid&&byId(gid)) return {p:byId(gid),g:1}; }catch(e){}
+    return null;
+  }
+  const bcShow=()=>STAFF||Object.keys(BARCODES).length>0;
+  function bcSet(codes){ const was=bcShow(); BARCODES=codes;
+    const typing=/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"");
+    if(state.tab==="barcodes"||(was!==bcShow()&&["home","shop"].includes(state.tab)&&!state.sheet&&!typing)) render(true); }
+  async function bcSave(codes){
+    if(barcodesRef) await barcodesRef.set({codes,updatedAt:new Date().toISOString()});
+    else { try{ localStorage.setItem(BC_LOCAL,JSON.stringify(codes)); }catch(e){} }
+    bcSet(codes);
+  }
+  try{ const l=JSON.parse(localStorage.getItem(BC_LOCAL)||"null"); if(l&&typeof l==="object") BARCODES=l; }catch(e){}
+  (async()=>{ try{ const db=await window.claude?.use?.("db"); if(!db) return; barcodesRef=db.doc("settings/barcodes");
+    barcodesRef.onSnapshot(s=>{ const d=s.exists?s.data():null; bcSet((d&&d.codes&&typeof d.codes==="object")?{...d.codes}:{}); },()=>{}); }catch(e){} })();
+
+  // Jump to a product in the shop and show the customer where it is.
+  function bcGo(p,g,msg){
+    state.q=""; state.sheet=null; state.gsub=""; state.cat=["crisps","smoothie","grocery"].includes(p.cat)?p.cat:"fruit";
+    if(!isGroc(p)&&sizesFor(p).some(s=>s[0]===g)) state.size[p.id]=g;
+    go("shop");
+    const mark=()=>{ const el=document.querySelector(`#screen .pgrid [data-zoom="${p.id}"]`); if(!el) return; let card=el; while(card.parentElement&&!card.parentElement.classList.contains("pgrid")) card=card.parentElement;
+      card.scrollIntoView({block:"center"}); card.classList.add("scanhit"); setTimeout(()=>card.classList.remove("scanhit"),3000); };
+    requestAnimationFrame(mark);
+    toast(msg||`Found it: ${bcKeyName(`${p.id}@${g}`)}`);
+  }
+
+  // Reading barcodes: the phone's own reader where it has one (most Android phones), otherwise the reader in impala-barcode.js.
+  let bcNative, bcLibP=null, bcCanvas=null;
+  function bcLib(){ return bcLibP||(bcLibP=new Promise((ok,no)=>{ if(window.ZXingWASM) return ok(window.ZXingWASM);
+      const s=document.createElement("script"); s.src=BC_LIB; s.onload=()=>window.ZXingWASM?ok(window.ZXingWASM):no(new Error("no reader")); s.onerror=()=>no(new Error("reader not loaded")); document.head.appendChild(s);
+    }).catch(e=>{ bcLibP=null; throw e; })); }
+  async function bcRead(src,w,h){
+    if(bcNative===undefined){ bcNative=null;
+      try{ if("BarcodeDetector" in window){ const have=await BarcodeDetector.getSupportedFormats(), f=["ean_13","ean_8","upc_a","upc_e","code_128","code_39","itf","qr_code"].filter(x=>have.includes(x));
+        if(f.includes("ean_13")) bcNative=new BarcodeDetector({formats:f}); } }catch(e){ bcNative=null; } }
+    if(bcNative){ try{ return (await bcNative.detect(src)).map(r=>r.rawValue); }catch(e){ bcNative=null; } }
+    const Z=await bcLib(), max=1600, k=Math.min(1,max/Math.max(w,h)), cw=Math.max(1,Math.round(w*k)), ch=Math.max(1,Math.round(h*k));
+    bcCanvas=bcCanvas||document.createElement("canvas"); if(bcCanvas.width!==cw) bcCanvas.width=cw; if(bcCanvas.height!==ch) bcCanvas.height=ch;
+    const cx=bcCanvas.getContext("2d",{willReadFrequently:true}); cx.drawImage(src,0,0,cw,ch);
+    const out=await Z.readBarcodes(cx.getImageData(0,0,cw,ch),{formats:["EAN13","EAN8","UPCA","UPCE","Code128","Code39","ITF","QRCode"],tryHarder:true,maxNumberOfSymbols:1});
+    return out.filter(r=>r&&r.text&&r.isValid!==false).map(r=>r.text);
+  }
+
+  const scanEl=q=>SCAN&&SCAN.el.querySelector(q);
+  function scanMsg(t,nocam){ const m=scanEl("#scanMsg"); if(m) m.textContent=t; if(nocam!=null){ const v=scanEl(".scanview"); if(v) v.classList.toggle("nocam",!!nocam); const h=scanEl(".scanhint"); if(h) h.hidden=!!nocam; } }
+  function scanStop(S){ try{ (S.stream?S.stream.getTracks():[]).forEach(t=>t.stop()); }catch(e){} S.stream=null; }
+  function scanClose(){ const S=SCAN; if(!S) return; SCAN=null; scanStop(S); S.el.remove(); }
+  function scanOpen(mode,key){
+    scanClose();
+    const link=mode==="link", fresh=mode==="new", w=document.createElement("div"); w.className="scanwrap"; w.setAttribute("role","dialog"); w.setAttribute("aria-modal","true"); w.setAttribute("aria-label",link?"Link a barcode":"Scan a barcode");
+    w.innerHTML=`<div class="scanbox">
+      <div class="scanhead"><b>${link?`Scan the barcode for ${esc(bcKeyName(key))}`:fresh?"Scan the new product's barcode":"Scan a barcode"}</b><button class="btn light" id="scanClose" aria-label="Close">✕</button></div>
+      <div class="scanview"><video id="scanVideo" playsinline muted autoplay></video><div class="scanframe" aria-hidden="true"></div><p class="scanmsg" id="scanMsg" role="status">Starting the camera…</p></div>
+      <p class="scanhint">Hold the barcode inside the box. It scans by itself.</p>
+      <div id="scanResult" class="scanres" hidden></div>
+      <div class="scanacts"><label class="btn light">Take a photo instead<input type="file" id="scanPhoto" accept="image/*" capture="environment" hidden></label><button class="btn onblack" id="scanTorch" hidden aria-pressed="false">Light on</button></div>
+      <form id="scanForm" class="scanmanual" novalidate><label for="scanNum">Or type the number under the barcode</label><div><input id="scanNum" inputmode="numeric" autocomplete="off" maxlength="80"><button class="btn light">${link?"Link":fresh?"Next":"Find"}</button></div></form>
+    </div>`;
+    $("#app").appendChild(w);
+    const S=SCAN={el:w,mode,key,stream:null,paused:false}; scanStart(S);
+  }
+  async function scanStart(S){
+    if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)) return scanMsg("The camera can't be opened here. Take a photo of the barcode or type the number.",true);
+    let stream;
+    try{ stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}}}); }
+    catch(e){ if(SCAN!==S) return; return scanMsg(e&&(e.name==="NotAllowedError"||e.name==="SecurityError")?"The camera is blocked for this page. Allow the camera in your browser, or take a photo of the barcode or type the number.":"We couldn't open the camera. Take a photo of the barcode or type the number.",true); }
+    if(SCAN!==S){ stream.getTracks().forEach(t=>t.stop()); return; }
+    S.stream=stream; const v=scanEl("#scanVideo"); v.srcObject=stream; try{ await v.play(); }catch(e){}
+    try{ const tr=stream.getVideoTracks()[0], caps=tr.getCapabilities?tr.getCapabilities():{}; if(caps.torch){ S.track=tr; scanEl("#scanTorch").hidden=false; } }catch(e){}
+    scanMsg("Looking for a barcode…",false);
+    let last="", same=0, fails=0;
+    while(SCAN===S&&S.stream){
+      await new Promise(r=>setTimeout(r,140));
+      if(SCAN!==S||!S.stream) return; if(S.paused||v.readyState<2||!v.videoWidth) continue;
+      let codes; try{ codes=await bcRead(v,v.videoWidth,v.videoHeight); fails=0; }
+      catch(e){ if(++fails>=3){ if(SCAN===S){ scanStop(S); scanMsg("Scanning couldn't start on this phone. Take a photo of the barcode or type the number.",true); } return; } continue; }
+      if(SCAN!==S||S.paused) continue;
+      const c=codes.map(bcNorm).find(bcOk); if(!c){ continue; }
+      if(c===last) same++; else { last=c; same=1; }
+      if(same>=2){ last=""; same=0; scanGot(c); }   // the same number twice in a row, so a misread is not used
+    }
+  }
+  async function scanPhoto(file){
+    const S=SCAN; if(!S||!file) return; S.paused=true; scanResult(""); scanMsg("Reading the photo…");
+    let c="";
+    try{ const bmp=await createImageBitmap(file); c=(await bcRead(bmp,bmp.width,bmp.height)).map(bcNorm).find(bcOk)||""; if(bmp.close) bmp.close(); }catch(e){ c=""; }
+    if(SCAN!==S) return;
+    if(c) return scanGot(c);
+    S.paused=false; scanMsg(S.stream?"Looking for a barcode…":"We couldn't see a barcode in that photo.");
+    scanResult(`<b>We couldn't see a barcode in that photo</b><span>Try again a bit closer, with the barcode flat, sharp and in good light. Or type the number under the barcode.</span>`);
+  }
+  function scanResult(html){ const r=scanEl("#scanResult"); if(!r) return; r.innerHTML=html; r.hidden=!html; if(html) r.scrollIntoView({block:"nearest"}); }
+  async function scanGot(code){
+    const S=SCAN; if(!S) return; S.paused=true; try{ navigator.vibrate&&navigator.vibrate(60); }catch(e){}
+    if(S.mode==="link") return scanClose(), bcLink(code,S.key);
+    if(S.mode==="new") return scanClose(), ownStart(code);
+    const hit=bcFind(code);
+    if(hit){ scanClose(); return bcGo(hit.p,hit.g); }
+    scanMsg("Barcode "+code);
+    scanResult(`<b>We don't have this barcode in the app yet</b><span>Barcode ${esc(code)}. Try the search in the shop to find the product by name.</span>
+      <button class="btn" id="scanAgain">Scan another</button>${STAFF&&OWN_OK?`<button class="btn outline" id="scanAddIt" data-code="${esc(code)}">Add it as a new product</button>`:""}${STAFF?`<button class="btn outline" id="scanLinkIt" data-code="${esc(code)}">Link it to a product in the shop</button>`:""}`);
+  }
+  // Staff: save "this barcode belongs to this product and size".
+  async function bcLink(code,key){
+    if(!STAFF) return;
+    const {p}=parseKey(key); if(!p) return toast("That product is no longer in the shop");
+    const old=BARCODES[code]; if(old===key){ state.bcPending=""; render(true); return toast("That barcode is already linked to "+bcKeyName(key)); }
+    try{ await bcSave({...BARCODES,[code]:key}); }catch(e){ return toast("Couldn't save the barcode. Check that you are online and logged in as staff."); }
+    state.bcPending=""; render(true);
+    toast(old&&parseKey(old).p?`Barcode moved from ${bcKeyName(old)} to ${bcKeyName(key)}`:`Barcode linked to ${bcKeyName(key)}`);
+  }
+
+  views.barcodes=function(){
+    if(!STAFF) return views.account();
+    const cats=CATS.map(c=>c[0]), cat=cats.includes(state.bcCat)?state.bcCat:cats[0], pend=state.bcPending||"";
+    const byKey={}; for(const [c,k] of Object.entries(BARCODES)) (byKey[k]=byKey[k]||[]).push(c);
+    const keysOf=p=>(isGroc(p)?[[1,p.size]]:sizesFor(p)).map(([g,l])=>[`${p.id}@${g}`,l]);
+    const count=k=>{ let n=0,t=0; for(const p of PRODUCTS.filter(p=>inCat(p,k))) for(const [key] of keysOf(p)){ t++; if(byKey[key]) n++; } return `${n}/${t}`; };
+    return `<div class="stack gut">${back()}
+      <div><h1>Product barcodes</h1><p class="muted">Link each product's barcode once. After that, customers can scan the barcode in the Shop and the app takes them to the product. Each bag size has its own barcode, so link each size you sell.</p></div>
+      ${!barcodesRef?`<p class="warn">Barcodes are saved for everyone when the app is online. Right now they are only kept on this device.</p>`:""}
+      ${pend?`<div class="bc-pend"><b>Barcode ${esc(pend)}</b><span>Find the product this barcode belongs to and tap "Link here".</span><button class="link" id="bcPendX">Cancel</button></div>`:""}
+      <div class="chips catrow" role="group" aria-label="Product type">${CATS.map(([k,l])=>`<button class="chip" data-bccat="${k}" aria-pressed="${cat===k}">${l} <span class="num" style="opacity:.6">${count(k)}</span></button>`).join("")}</div>
+      ${PRODUCTS.filter(p=>inCat(p,cat)).map(p=>`<div class="bc-card"><b>${esc(p.name)}</b>${keysOf(p).map(([key,l])=>{ const cs=byKey[key]||[];
+        return `<div class="bc-row"><span class="bc-size">${esc(l)}</span><span class="bc-codes">${cs.length?cs.map(c=>`<span class="bc-code"><span>${esc(c)}</span>${pend?"":`<button class="link" data-bcdel="${esc(c)}" aria-label="Remove barcode ${esc(c)} from ${esc(p.name)} ${esc(l)}">Remove</button>`}</span>`).join(""):"No barcode yet"}</span>
+          <button class="btn ${cs.length?"outline":""}" data-bclink="${esc(key)}" aria-label="${pend?"Link here":cs.length?"Add another barcode":"Scan barcode"} for ${esc(p.name)} ${esc(l)}">${pend?"Link here":cs.length?"Add":"Scan"}</button></div>`; }).join("")}</div>`).join("")}
+    </div>`;
+  };
+
+  // Scan button next to the shop search and the home page search. Customers see it once at least one barcode is linked.
+  const scanBtn=`<button type="button" class="scanbtn" data-scan="find" aria-label="Scan a barcode to find a product">${BC_ICON}</button>`;
+  const shopB0=views.shop; views.shop=function(){ const h=shopB0.apply(this,arguments); return bcShow()?h.replace(/<input id="q"[^>]*>/,m=>m+scanBtn):h; };
+  const homeB0=views.home; views.home=function(){ const h=homeB0.apply(this,arguments); return bcShow()?h.replace(/<button class="search fakeq" data-gosearch="1">[\s\S]*?<\/button>/,m=>`<div class="scanrow">${m}${scanBtn}</div>`):h; };
+
+  document.addEventListener("click",e=>{ const el=e.target.closest&&e.target.closest("[data-scan],#scanClose,#scanAgain,#scanLinkIt,#scanAddIt,#scanTorch,[data-bclink],[data-bcdel],[data-bccat],#bcPendX"); if(!el) return;
+    if(el.dataset.scan) return scanOpen(el.dataset.scan==="new"&&STAFF?"new":"find");
+    if(el.id==="scanAddIt"){ const code=el.dataset.code; scanClose(); return ownStart(code); }
+    if(el.id==="scanClose") return scanClose();
+    if(el.id==="scanAgain"){ if(!SCAN) return; scanResult(""); SCAN.paused=false; scanMsg(SCAN.stream?"Looking for a barcode…":"Take a photo of the barcode or type the number."); return; }
+    if(el.id==="scanLinkIt"){ const code=el.dataset.code; scanClose(); state.bcPending=code; return go("barcodes"); }
+    if(el.id==="scanTorch"){ const S=SCAN; if(!S||!S.track) return; const on=el.getAttribute("aria-pressed")!=="true";
+      S.track.applyConstraints({advanced:[{torch:on}]}).then(()=>{ el.setAttribute("aria-pressed",on); el.textContent=on?"Light off":"Light on"; }).catch(()=>{}); return; }
+    if(el.dataset.bccat){ state.bcCat=el.dataset.bccat; return render(); }
+    if(el.id==="bcPendX"){ state.bcPending=""; return render(true); }
+    if(!STAFF) return;
+    if(el.dataset.bclink){ if(state.bcPending) return bcLink(state.bcPending,el.dataset.bclink); return scanOpen("link",el.dataset.bclink); }
+    if(el.dataset.bcdel){ const codes={...BARCODES}, was=codes[el.dataset.bcdel]; delete codes[el.dataset.bcdel];
+      bcSave(codes).then(()=>toast(`Barcode removed from ${bcKeyName(was||"")}`)).catch(()=>toast("Couldn't remove the barcode. Check that you are online and logged in as staff.")); }
+  });
+  document.addEventListener("submit",e=>{ if(e.target.id!=="scanForm") return; e.preventDefault(); if(!SCAN) return;
+    const c=bcNorm(scanEl("#scanNum").value); if(!bcOk(c)){ scanResult(`<b>Please type the whole number</b><span>It is the row of digits printed under the barcode, usually 13 digits.</span>`); return; }
+    scanResult(""); scanGot(c); });
+  document.addEventListener("change",e=>{ if(e.target.id!=="scanPhoto") return; const f=e.target.files&&e.target.files[0]; e.target.value=""; scanPhoto(f); });
+  document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&SCAN) scanClose(); });
+  // The "Staff only" message now offers the owner and staff the email sign in right there (hosted app only).
+  { const rsB0=renderSheet; renderSheet=function(){ const r=rsB0.apply(this,arguments);
+      if(state.sheet==="staffonly"&&window.IMPALA_CONFIG){ const sh=document.querySelector(".sheet-wrap .sheet");
+        if(sh&&!sh.querySelector("#staffSignIn")){ const b=document.createElement("button"); b.className="btn block"; b.id="staffSignIn"; b.textContent="Owner or staff: sign in with email";
+          const n=document.createElement("p"); n.className="note"; n.textContent="Sign in once with your staff email and password. This phone then stays signed in as staff.";
+          const first=sh.querySelector("button"); if(first){ sh.insertBefore(b,first); sh.insertBefore(n,first); } else { sh.appendChild(b); sh.appendChild(n); } } }
+      return r; };
+    document.addEventListener("click",e=>{ const el=e.target.closest&&e.target.closest("#staffSignIn"); if(!el) return; e.preventDefault(); e.stopPropagation(); state.sheet=null; save(); location.hash="#staff"; location.reload(); },true); }
+  document.addEventListener("visibilitychange",()=>{ if(document.hidden&&SCAN&&SCAN.stream) scanClose(); });
+
+  // ---- Add a product by scanning (staff) ----
+  // Staff scan a barcode, check the name, take a photo, type the price and stock, and Save. The product is in the shop straight away.
+  // Added products use the grocery card. OWN maps a product id to {name,size,price,mp,sub,code,pv,off,at}; photos are kept one per record.
+  const OWN_OK=typeof grocRow==="function"&&typeof grocInfoSheet==="function"&&typeof GIMG!=="undefined"&&typeof GSUBS!=="undefined";
+  const OWN_LOCAL="impala-own-products", ownImgAt={}; let OWN={}, ownRef=null, ownDb=null, ownLoaded=false, ownBusy=false, ownTimer=null;
+  const ownTxt=(v,n)=>String(v==null?"":v).replace(/[<>"`]/g,"").replace(/\s+/g," ").trim().slice(0,n);
+  const ownImgOk=v=>typeof v==="string"&&v.length<400000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(v);
+  const ownTyping=()=>/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"");
+  function ownPaint(){ clearTimeout(ownTimer); ownTimer=setTimeout(()=>{ if(!state.sheet&&!ownTyping()&&["home","shop","cart","addproduct"].includes(state.tab)) render(true); },80); }
+  let idbP=null; const idb=()=>idbP||(idbP=new Promise(ok=>{ try{ const r=indexedDB.open("impala-photos",1); r.onupgradeneeded=()=>r.result.createObjectStore("p"); r.onsuccess=()=>ok(r.result); r.onerror=()=>ok(null); }catch(e){ ok(null); } }));
+  const idbGet=async k=>{ const d=await idb(); if(!d) return null; return new Promise(ok=>{ try{ const q=d.transaction("p").objectStore("p").get(k); q.onsuccess=()=>ok(q.result||null); q.onerror=()=>ok(null); }catch(e){ ok(null); } }); };
+  const idbSet=async(k,v)=>{ const d=await idb(); if(!d) return; try{ d.transaction("p","readwrite").objectStore("p").put(v,k); }catch(e){} };
+  function ownApply(items){
+    OWN=items&&typeof items==="object"?items:{};
+    for(let i=PRODUCTS.length-1;i>=0;i--) if(PRODUCTS[i].own) PRODUCTS.splice(i,1);
+    for(const [id,o] of Object.entries(OWN)){ if(!o||!/^x[a-z0-9]{4,16}$/.test(id)||!ownTxt(o.name,60)||!(+o.price>0)||byId(id)) continue;
+      const gs=GSUBS.find(g=>g[0]===o.sub)||GSUBS[0], sell=r2(+o.price), mp=+o.mp>0&&+o.mp<sell?r2(+o.mp):sell, name=ownTxt(o.name,60);
+      PRODUCTS.push({id,name,label:name,size:ownTxt(o.size,24)||"each",price:sell/1.15,sell,mp,kvi:"E",sub:gs[0],emo:gs[1],c:gs[2],cat:"grocery",own:true,code:ownTxt(o.code,80),off:!!o.off}); }
+    const has=PRODUCTS.some(p=>p.own), ci=CATS.findIndex(c=>c[0]==="grocery");
+    if(has&&ci<0) CATS.push(["grocery","Groceries"]); if(!has&&ci>=0&&!GROCERIES_ON) CATS.splice(ci,1);
+    if(state.cat!=="saved"&&!CATS.some(c=>c[0]===state.cat)) state.cat="fruit";
+    if(ownLoaded){ let ch=false; const gone=id=>/^x[a-z0-9]{4,16}$/.test(id)&&!byId(id);
+      for(const k of Object.keys(state.cart)) if(gone(k.split("@")[0])){ delete state.cart[k]; ch=true; }
+      if(state.favs.some(gone)){ state.favs=state.favs.filter(id=>!gone(id)); ch=true; }
+      for(const id of Object.keys(ownImgAt)) if(!OWN[id]){ delete ownImgAt[id]; delete GIMG[id]; }
+      if(ch) save(); }
+    for(const [id,o] of Object.entries(OWN)){ const pv=+(o&&o.pv)||0; if(pv&&ownImgAt[id]!==pv&&byId(id)){ ownImgAt[id]=pv; ownPhoto(id,pv); } }
+  }
+  async function ownPhoto(id,pv){
+    let img=await idbGet(id+":"+pv);
+    if(!ownImgOk(img)){ img=null; if(!ownDb){ if(ownImgAt[id]===pv) delete ownImgAt[id]; return; }
+      try{ const s=await ownDb.doc("settings/prodimg-"+id).get(), d=s.exists?s.data():null; if(d&&ownImgOk(d.img)){ img=d.img; idbSet(id+":"+pv,img); } }catch(e){ if(ownImgAt[id]===pv) delete ownImgAt[id]; return; } }
+    if(img&&OWN[id]&&(+OWN[id].pv||0)===pv){ GIMG[id]=img; ownPaint(); }
+  }
+
+  // Makes a phone photo match the shop: plain background turned white, product cropped, centred and sized on a square.
+  // Works when the product is photographed on a plain surface or wall. Otherwise the photo is only cropped square.
+  function ownClean(bmp,clean){
+    const S=600, k=Math.min(1,640/Math.max(bmp.width,bmp.height)), w=Math.max(8,Math.round(bmp.width*k)), h=Math.max(8,Math.round(bmp.height*k));
+    const c=document.createElement("canvas"); c.width=w; c.height=h; const x=c.getContext("2d",{willReadFrequently:true}); x.fillStyle="#fff"; x.fillRect(0,0,w,h); x.drawImage(bmp,0,0,w,h);
+    const out=document.createElement("canvas"); out.width=out.height=S; const ox=out.getContext("2d"); ox.fillStyle="#fff"; ox.fillRect(0,0,S,S); ox.imageSmoothingQuality="high";
+    const square=()=>{ const m=Math.min(w,h); ox.drawImage(c,(w-m)/2,(h-m)/2,m,m,0,0,S,S); return {img:out.toDataURL("image/jpeg",.84),cleaned:false}; };
+    if(!clean) return square();
+    const im=x.getImageData(0,0,w,h), d=im.data, N=w*h, lum=i=>(d[i]*3+d[i+1]*6+d[i+2])/10;
+    // the background colour is what the edge of the photo mostly looks like
+    const edge=[]; for(let i=0;i<w;i+=2){ edge.push(i,(h-1)*w+i); } for(let j=0;j<h;j+=2){ edge.push(j*w,j*w+w-1); }
+    const med=ch=>{ const a=edge.map(p=>d[p*4+ch]).sort((a,b)=>a-b); return a[a.length>>1]; }, B=[med(0),med(1),med(2)], BL=(B[0]*3+B[1]*6+B[2])/10;
+    // colour difference with brightness taken out, so shadows and uneven light still count as background
+    const cd=i=>{ const dl=lum(i)-BL; return Math.abs(d[i]-dl-B[0])+Math.abs(d[i+1]-dl-B[1])+Math.abs(d[i+2]-dl-B[2]); };
+    let spread=0; for(const p of edge) spread+=cd(p*4); spread/=edge.length;
+    if(spread>34) return square();   // busy background: leave the photo as it is
+    const tolC=30+spread*2.2, isBg=i=>{ const dl=lum(i)-BL; return dl>-110&&dl<80&&cd(i)<tolC; };
+    const mask=new Uint8Array(N), q=new Int32Array(N); let qh=0, qt=0;
+    for(const p of edge) if(!mask[p]&&isBg(p*4)){ mask[p]=1; q[qt++]=p; }
+    while(qh<qt){ const p=q[qh++], px=p%w, i=p*4, l=lum(i);
+      const tryN=n=>{ if(mask[n]) return; const j=n*4; if(Math.abs(lum(j)-l)<11&&isBg(j)){ mask[n]=1; q[qt++]=n; } };
+      if(px>0) tryN(p-1); if(px<w-1) tryN(p+1); if(p>=w) tryN(p-w); if(p<N-w) tryN(p+w); }
+    const fg=N-qt; if(fg<N*.03||fg>N*.9) return square();
+    // drop small specks that are not joined to the product, then find where the product is
+    let x0=w,y0=h,x1=0,y1=0; const rowN=new Int32Array(h), colN=new Int32Array(w);
+    for(let p=0;p<N;p++) if(!mask[p]){ rowN[(p/w)|0]++; colN[p%w]++; }
+    const minR=Math.max(2,w*.012), minC=Math.max(2,h*.012);
+    for(let j=0;j<h;j++) if(rowN[j]>=minR){ if(j<y0) y0=j; if(j>y1) y1=j; }
+    for(let i=0;i<w;i++) if(colN[i]>=minC){ if(i<x0) x0=i; if(i>x1) x1=i; }
+    if(x1-x0<8||y1-y0<8) return square();
+    for(let p=0;p<N;p++){ const i=p*4;
+      if(mask[p]){ d[i]=d[i+1]=d[i+2]=255; continue; }
+      const px=p%w; let nb=0; if(px>0&&mask[p-1]) nb++; if(px<w-1&&mask[p+1]) nb++; if(p>=w&&mask[p-w]) nb++; if(p<N-w&&mask[p+w]) nb++;
+      if(nb){ const t=nb>1?.6:.35; d[i]+=(255-d[i])*t; d[i+1]+=(255-d[i+1])*t; d[i+2]+=(255-d[i+2])*t; } }   // soften the cut edge
+    x.putImageData(im,0,0);
+    const bw=x1-x0+1, bh=y1-y0+1, f=S*.86/Math.max(bw,bh), dw=bw*f, dh=bh*f;
+    ox.drawImage(c,x0,y0,bw,bh,(S-dw)/2,(S-dh)/2,dw,dh);
+    return {img:out.toDataURL("image/jpeg",.86),cleaned:true};
+  }
+  async function ownTakePhoto(blob,off){
+    const n=state.np; if(!n||!blob) return;
+    let bmp; try{ bmp=await createImageBitmap(blob,{imageOrientation:"from-image"}); }catch(e){ try{ bmp=await createImageBitmap(blob); }catch(x){ return off?null:ownErr("That photo couldn't be opened. Please try another one."); } }
+    const a=ownClean(bmp,true), b=a.cleaned?ownClean(bmp,false):a; if(bmp.close) bmp.close();
+    if(state.np!==n) return;
+    n.imgClean=a.cleaned?a.img:""; n.imgPlain=b.img; n.useClean=a.cleaned; n.img=a.img; n.imgNew=true; n.off=!!off; ownErr(""); ownFormSync();
+  }
+  // Looks the barcode up in the free Open Food Facts product list to suggest a name, size and photo.
+  async function ownLookup(code){
+    if(!/^\d{8,14}$/.test(code)) return null;
+    const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),8000);
+    try{ const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,quantity,image_front_url,image_front_small_url`,{signal:ctl.signal}), j=await r.json();
+      if(!j||j.status!==1||!j.product) return null;
+      const p=j.product, brand=ownTxt(String(p.brands||"").split(",")[0],30), nm=ownTxt(p.product_name,60);
+      const name=ownTxt(brand&&nm&&!nm.toLowerCase().includes(brand.toLowerCase())?brand+" "+nm:nm||brand,60); if(!name) return null;
+      const img=String(p.image_front_url||p.image_front_small_url||"");
+      return {name,size:ownTxt(p.quantity,24),img:/^https:\/\/[a-z0-9.-]*openfoodfacts\.org\//.test(img)?img:""}; }
+    catch(e){ return null; } finally{ clearTimeout(t); }
+  }
+  function ownStart(code){
+    if(!STAFF||!OWN_OK) return;
+    code=bcOk(bcNorm(code))?bcNorm(code):"";
+    const hit=code?bcFind(code):null;
+    if(hit&&hit.p.own) return ownEdit(hit.p.id);
+    if(hit){ bcGo(hit.p,hit.g,`That barcode is already on ${bcKeyName(`${hit.p.id}@${hit.g}`)}`); return; }
+    const n=state.np={id:"",code,name:"",size:"",price:"",mp:"",sub:GSUBS[0][0],stock:"",img:"",look:code&&/^\d{8,14}$/.test(code)?"busy":""};
+    go("addproduct");
+    if(n.look) ownLookup(code).then(async r=>{ if(state.np!==n) return;
+      if(!r){ n.look="none"; return ownFormSync(); }
+      n.look="found"; if(!n.name) n.name=r.name; if(!n.size) n.size=r.size; ownFormSync(true);
+      if(r.img&&!n.img){ try{ const b=await (await fetch(r.img)).blob(); if(state.np===n&&!n.img) await ownTakePhoto(b,true); }catch(e){} } });
+  }
+  function ownEdit(id){
+    const o=OWN[id], p=byId(id); if(!STAFF||!o||!p) return; const sku=id+"@1";
+    state.np={id,code:p.code,name:p.name,size:p.size==="each"&&!o.size?"":p.size,price:String(p.sell),mp:p.mp<p.sell?String(p.mp):"",sub:p.sub,stock:tracked(sku)?String(onHand(sku)):"",stock0:tracked(sku)?String(onHand(sku)):"",img:GIMG[id]||"",off:p.off,look:""};
+    go("addproduct");
+  }
+  function ownErr(t){ const e=$("#np-err"); if(e){ e.textContent=t; e.hidden=!t; if(t) e.scrollIntoView({block:"center"}); } }
+  const ownLookTxt=n=>n.look==="busy"?"Looking up the product name…":n.look==="found"?"We found this product. Check the name and size, then add your price.":n.look==="none"?"We couldn't find this barcode in the product list. Type the name yourself.":"";
+  // Updates the open form in place (photo, lookup note, suggested name) without redrawing it, so typing is never lost.
+  function ownFormSync(fill){
+    const n=state.np, f=$("#npForm"); if(!n||!f) return;
+    const pic=$("#npPic"); if(pic) pic.innerHTML=n.img?`<img src="${n.img}" alt="Product photo">`:`<span aria-hidden="true">📷</span>`;
+    const pb=$("#npPhotoBtn"); if(pb) pb.textContent=n.img?"Change the photo":"Take a photo";
+    const l=$("#npLook"); if(l){ l.textContent=ownLookTxt(n); l.hidden=!l.textContent; }
+    const t=$("#npTidy"); if(t){ t.hidden=!(n.imgNew&&n.imgClean); t.textContent=n.useClean?"Use my photo as it is":"Clean up the background"; }
+    const pn=$("#npPhotoNote"); if(pn) pn.textContent=!n.img?"Put the product on a plain table or against a plain wall. The app turns the background white and centres it for you.":n.off?"Photo from Open Food Facts. Take your own if it is not the right pack.":n.imgNew&&n.useClean?"Background cleaned up and centred to match the shop.":n.imgNew&&!n.imgClean?"The background is too busy to clean up, so the photo was only cropped square. For a white background, retake it on a plain surface.":"";
+    if(fill) for(const k of ["name","size"]){ const i=f.querySelector(`[data-np="${k}"]`); if(i&&!i.value&&n[k]) i.value=n[k]; }
+  }
+  async function ownSave(){
+    const n=state.np; if(!n||!STAFF||ownBusy) return;
+    const name=ownTxt(n.name,60), size=ownTxt(n.size,24), num=v=>+String(v).replace(",",".").replace(/[^\d.]/g,""), price=r2(num(n.price)), mpIn=String(n.mp).trim(), mp=mpIn?r2(num(mpIn)):0, stIn=String(n.stock).trim(), st=Math.floor(+stIn);
+    if(name.length<2) return ownErr("Please type the product name.");
+    if(!(price>0)||price>100000) return ownErr("Please type the price in rand, for example 29.99.");
+    if(mpIn&&!(mp>0&&mp<=price)) return ownErr("The member price must be lower than the normal price. Leave it empty if members pay the same.");
+    if(stIn&&!(st>=0&&st<100000&&/^\d+$/.test(stIn))) return ownErr("Stock must be a whole number, or leave it empty if you don't count stock.");
+    if(!ownRef||!ownDb) return ownErr("Products can only be saved when the app is online.");
+    const id=n.id||("x"+Date.now().toString(36)), prev=OWN[id]||{}, at=new Date().toISOString(), pv=n.imgNew&&n.img?Date.now():(+prev.pv||0), btn=$("#npSave");
+    const items={...OWN,[id]:{name,size,price,mp:mp&&mp<price?mp:0,sub:n.sub,code:n.code||"",pv,off:n.imgNew?!!n.off:!!prev.off,at:prev.at||at}};
+    ownBusy=true; if(btn){ btn.disabled=true; btn.textContent="Saving…"; }
+    try{ if(n.imgNew&&n.img) await ownDb.doc("settings/prodimg-"+id).set({img:n.img,at});
+      await ownRef.set({items,updatedAt:at}); }
+    catch(e){ ownBusy=false; if(btn){ btn.disabled=false; btn.textContent="Save and show in the shop"; } return ownErr("Couldn't save the product. Check that you are online and logged in as staff."); }
+    if(n.imgNew&&n.img){ GIMG[id]=n.img; ownImgAt[id]=pv; idbSet(id+":"+pv,n.img); }
+    ownLoaded=true; ownApply(items); try{ localStorage.setItem(OWN_LOCAL,JSON.stringify(items)); }catch(e){}
+    let warn="";
+    if(n.code&&BARCODES[n.code]!==id+"@1"){ try{ await bcSave({...BARCODES,[n.code]:id+"@1"}); }catch(e){ warn=" The barcode could not be linked."; } }
+    if(stIn!==String(n.stock0==null?"":n.stock0)){ const sku=id+"@1"; try{ const next={...RECEIVED}; if(stIn) next[sku]=(+SOLD_UNITS[sku]||0)+st; else delete next[sku]; await writeLevels(next); }catch(e){ warn+=" The stock number could not be saved."; } }
+    ownBusy=false; state.np=null; const p=byId(id);
+    if(p) bcGo(p,1,`${p.name} is ${n.id?"updated":"now in the shop"}.${warn}`); else go("addproduct");
+  }
+  async function ownRemove(el){
+    const n=state.np; if(!n||!n.id||!STAFF||ownBusy) return;
+    if(el.dataset.sure!=="1"){ el.dataset.sure="1"; el.textContent="Tap again to remove it from the shop"; return; }
+    if(!ownRef) return ownErr("Products can only be removed when the app is online.");
+    const items={...OWN}; delete items[n.id]; ownBusy=true;
+    try{ await ownRef.set({items,updatedAt:new Date().toISOString()}); }catch(e){ ownBusy=false; return ownErr("Couldn't remove the product. Check that you are online and logged in as staff."); }
+    try{ await ownDb.doc("settings/prodimg-"+n.id).delete(); }catch(e){}
+    const codes={...BARCODES}; let ch=false; for(const [c,k] of Object.entries(codes)) if(k.split("@")[0]===n.id){ delete codes[c]; ch=true; }
+    if(ch){ try{ await bcSave(codes); }catch(e){} }
+    const name=n.name; ownBusy=false; state.np=null; ownLoaded=true; ownApply(items); try{ localStorage.setItem(OWN_LOCAL,JSON.stringify(items)); }catch(e){}
+    go("addproduct"); toast(`${name} was removed from the shop`);
+  }
+  if(OWN_OK){
+    ownMenu=()=>menuItem("addproduct","Add a product",`${PRODUCTS.filter(p=>p.own).length} added`);
+    const css2=document.createElement("style"); css2.textContent=`
+.np-photo{display:grid; grid-template-columns:132px 1fr; gap:14px; align-items:center}
+.np-pic{width:132px; aspect-ratio:1; border-radius:14px; background:#fff; border:1.5px solid var(--grey); display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:40px}
+.np-pic img{width:92%; height:92%; object-fit:contain}
+.np-photo>div:last-child{display:flex; flex-direction:column; gap:8px; align-items:flex-start}
+.np-photo .btn{cursor:pointer; padding:10px 16px; font-size:12px}
+.np-photo .note{text-align:left}
+.np-look{font-size:13.5px; font-weight:700; background:var(--field); border-radius:10px; padding:9px 12px; margin:0}
+.np-code{font-size:13px; color:var(--muted); margin:0}
+.np-acts{display:flex; flex-direction:column; gap:10px}
+.np-item{display:grid; grid-template-columns:56px 1fr auto; gap:12px; align-items:center; background:var(--field); border-radius:14px; padding:10px 12px; font-size:14px}
+.np-item .pack{width:56px}
+.np-item span{display:flex; flex-direction:column; min-width:0}
+.np-item span em{font-style:normal; font-size:12.5px; color:var(--muted)}
+.np-item .btn{padding:8px 14px; font-size:12px}`;
+    document.head.appendChild(css2);
+
+    // Added products are sold at the price staff typed. Members pay the member price when one was set.
+    const grocRow0=grocRow; grocRow=function(p){ if(!p.own) return grocRow0(p);
+      const out=SOLD.has(p.id)||onHand(skuOf(p,1,1))<1, pays=memberPrice(p,1,1), less=p.mp<p.sell, got=less&&pays<p.sell;
+      const pic=`<button class="infobtn${out?" isout":""}" data-zoom="${p.id}" aria-label="View ${esc(p.name)} larger">${pack(p,1)}${out?`<span class="oosband">Out of stock</span>`:""}</button>`;
+      return `<div class="pcard${out?" oos":""}"><div class="packbox tc-pic">${pic}${corners(p)}</div><div class="namerow"><span class="name">${esc(p.name)}</span></div><span class="size">${esc(p.size)}</span>
+        ${less&&!got&&!isBusiness()?`<span class="memline">Members pay ${R(p.mp)}</span>`:""}<div class="bottom"><span class="price num"><span class="pline"><b>${R(pays)}</b>${got?`<span class="dpill gsave">Save ${Math.max(1,Math.round((p.sell-p.mp)/p.sell*100))}%</span>`:""}</span>${got?`<s>Normal ${R(p.sell)}</s>`:""}</span>${out?notifyBtn(p):qtyCtl(p)}</div></div>`; };
+    const grocInfo0=grocInfoSheet; grocInfoSheet=function(p){ if(!p.own) return grocInfo0(p);
+      return `<div class="sheet info" role="dialog" aria-modal="true" aria-labelledby="sh"><div class="grab"></div>
+        <div class="infohead${isOut(p)?" oos":""}">${pack(p,1)}<div><h2 id="sh">${esc(p.name)}</h2><p class="muted">${esc(p.sub)} · ${esc(p.size)}</p>
+          <p class="num" style="margin-top:6px"><b>${R(memberPrice(p,1,1))}</b>${p.mp<p.sell?` · normal price ${R(p.sell)}, members pay ${R(p.mp)}`:""}</p>${isOut(p)?oosInfo(p):""}</div></div>
+        ${p.off&&GIMG[p.id]&&p.code?`<p class="muted" style="font-size:11.5px">Photo: Open Food Facts contributors, CC BY-SA 3.0 (openfoodfacts.org/product/${esc(p.code)}). The pack you receive may look different.</p>`:""}
+        <button class="btn outline block" id="close">Close</button></div>`; };
+    // While only added products are in Groceries, show just the shelves that have something on them.
+    const shopO0=views.shop; views.shop=function(){ const h=shopO0.apply(this,arguments); if(GROCERIES_ON||state.cat!=="grocery") return h;
+      const subs=[...new Set(PRODUCTS.filter(p=>p.own).map(p=>p.sub))];
+      return h.replace(/<div class="chips gsubs"[\s\S]*?<\/div><p class="muted" style="font-size:12\.5px">[\s\S]*?<\/p>/,subs.length>1?`<div class="chips gsubs" role="group" aria-label="Shelf">${[["","All"],...subs.map(x=>[x,x])].map(([k,l])=>`<button class="chip" data-gsub="${esc(k)}" aria-pressed="${(state.gsub||"")===k}">${esc(l)}</button>`).join("")}</div>`:""); };
+
+    views.addproduct=function(){
+      if(!STAFF) return views.account();
+      const n=state.np;
+      if(!n){ const mine=PRODUCTS.filter(p=>p.own).sort((a,b)=>String((OWN[b.id]||{}).at||"").localeCompare(String((OWN[a.id]||{}).at||"")));
+        return `<div class="stack gut">${back()}
+          <div><h1>Add a product</h1><p class="muted">Scan the barcode on a product, check its name, take a photo, type your price and how many you have, and tap Save. It shows in the shop straight away, under Groceries.</p></div>
+          ${!ownRef?`<p class="warn">Products can only be saved when the app is online.</p>`:""}
+          <div class="np-acts"><button class="btn block" data-scan="new">Scan a barcode to add a product</button><button class="btn outline block" id="npManual">Add a product without a barcode</button></div>
+          <h2>Products you added</h2>
+          ${mine.length?mine.map(p=>`<div class="np-item">${pack(p,1)}<span><b>${esc(p.name)}</b><em>${esc(p.size)} · ${R(p.sell)}${p.mp<p.sell?` · members ${R(p.mp)}`:""}${tracked(p.id+"@1")?` · ${onHand(p.id+"@1")} in stock`:""}</em></span><button class="btn outline" data-npedit="${p.id}" aria-label="Change ${esc(p.name)}">Change</button></div>`).join(""):`<p class="muted">Nothing yet. Products you add will be listed here so you can change the price, photo or stock.</p>`}
+        </div>`; }
+      const v=k=>esc(n[k]==null?"":n[k]);
+      return `<div class="stack gut"><button class="link" id="npCancel" style="align-self:flex-start">← Back without saving</button>
+        <div><h1>${n.id?"Change product":"New product"}</h1>${n.code?`<p class="np-code">Barcode ${esc(n.code)}</p>`:""}</div>
+        <form id="npForm" class="fields" novalidate>
+          <p class="np-look" id="npLook" role="status" ${ownLookTxt(n)?"":"hidden"}>${ownLookTxt(n)}</p>
+          <div class="np-photo"><div class="np-pic" id="npPic"></div><div><label class="btn outline"><span id="npPhotoBtn">Take a photo</span><input type="file" id="npPhoto" accept="image/*" hidden></label><button type="button" class="link" id="npTidy" hidden></button><p class="note" id="npPhotoNote"></p></div></div>
+          <label for="np-name">Product name *</label><input id="np-name" data-np="name" maxlength="60" autocomplete="off" value="${v("name")}">
+          <label for="np-size">Size or pack</label><input id="np-size" data-np="size" maxlength="24" autocomplete="off" placeholder="e.g. 500g, 2L, 6 pack" value="${v("size")}">
+          <label for="np-price">Price in rand *</label><input id="np-price" data-np="price" inputmode="decimal" autocomplete="off" placeholder="e.g. 29.99" value="${v("price")}">
+          <label for="np-mp">Member price in rand (only if members pay less)</label><input id="np-mp" data-np="mp" inputmode="decimal" autocomplete="off" value="${v("mp")}">
+          <label for="np-sub">Shelf</label><select id="np-sub" data-np="sub">${GSUBS.map(g=>`<option value="${esc(g[0])}"${n.sub===g[0]?" selected":""}>${esc(g[0])}</option>`).join("")}</select>
+          <label for="np-stock">How many do you have in stock?</label><input id="np-stock" data-np="stock" inputmode="numeric" autocomplete="off" placeholder="Leave empty if you don't count stock" value="${v("stock")}">
+          <p class="warn" id="np-err" role="alert" hidden></p>
+          <button class="btn block" id="npSave">Save and show in the shop</button>
+          ${n.id?`<button type="button" class="btn danger block" id="npRemove">Remove from the shop</button>`:""}
+        </form></div>`;
+    };
+    // Shared data arriving must not redraw the form while staff are filling it in.
+    const render0=render; render=function(keep){ if(keep&&state.tab==="addproduct"&&state.np&&$("#npForm")) return; const r=render0.apply(this,arguments); if(state.tab==="addproduct"&&state.np) ownFormSync(); return r; };
+    document.addEventListener("input",e=>{ const k=e.target.dataset&&e.target.dataset.np; if(k&&state.np) state.np[k]=e.target.value; });
+    document.addEventListener("change",e=>{ const k=e.target.dataset&&e.target.dataset.np; if(k&&state.np) state.np[k]=e.target.value;
+      if(e.target.id==="npPhoto"){ const f=e.target.files&&e.target.files[0]; e.target.value=""; if(f) ownTakePhoto(f,false); } });
+    document.addEventListener("submit",e=>{ if(e.target.id==="npForm"){ e.preventDefault(); ownSave(); } });
+    document.addEventListener("click",e=>{ const el=e.target.closest&&e.target.closest("#npManual,#npCancel,#npTidy,#npRemove,[data-npedit]"); if(!el||!STAFF) return;
+      if(el.id==="npManual") return ownStart("");
+      if(el.id==="npCancel"){ state.np=null; return go("addproduct"); }
+      if(el.id==="npTidy"){ const n=state.np; if(!n||!n.imgClean) return; n.useClean=!n.useClean; n.img=n.useClean?n.imgClean:n.imgPlain; return ownFormSync(); }
+      if(el.id==="npRemove") return ownRemove(el);
+      if(el.dataset.npedit) return ownEdit(el.dataset.npedit); });
+    try{ const l=JSON.parse(localStorage.getItem(OWN_LOCAL)||"null"); if(l&&typeof l==="object") ownApply(l); }catch(e){}
+    (async()=>{ try{ const db=await window.claude?.use?.("db"); if(!db) return; ownDb=db; ownRef=db.doc("settings/products");
+      ownRef.onSnapshot(s=>{ const d=s.exists?s.data():null, items=(d&&d.items&&typeof d.items==="object")?d.items:{};
+        if(ownBusy) return; ownLoaded=true; ownApply(items); try{ localStorage.setItem(OWN_LOCAL,JSON.stringify(items)); }catch(e){} ownPaint(); },()=>{}); }catch(e){} })();
+  }
 }
 
 render();
