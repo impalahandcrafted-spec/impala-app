@@ -1075,8 +1075,8 @@ const VISITOR={name:"Visitor",rank:-1,off:0,monthly:0,yearly:0,perks:[]};
 const TIERS = {
   free:  {name:"Impala Club", short:"Impala Club", rank:0, off:5, monthly:0, yearly:0,
             perks:["5% off everything, every order","Free to join, no card needed","First look at new fruit"]},
-  basic: {name:"Impala Gold", short:"Impala Gold", rank:1, off:15, monthly:99, yearly:990,
-            perks:["15% off everything, every order","No limit on what you save","First look at new fruit","Members-only specials"]}
+  basic: {name:"Impala Gold", short:"Impala Gold", rank:1, off:10, monthly:49.95, yearly:499.5,
+            perks:["10% off everything you buy","Discount on up to R5,000 of shopping a month","First look at new fruit","Members-only specials"]}
 };
 // Price list supplied by Impala: fruit prices are for 350g; 500g and 1kg are worked out pro rata
 const PRODUCTS = [
@@ -1403,7 +1403,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 
 const $=s=>document.querySelector(s);
 const R=n=>"R"+n.toFixed(2);
-const rand=n=>"R"+n.toLocaleString("en-ZA").replace(/\s/g," ");
+const rand=n=>n%1?"R"+n.toFixed(2):"R"+n.toLocaleString("en-ZA").replace(/\s/g," ");
 const byId=id=>PRODUCTS.find(p=>p.id===id);
 const BUSINESS={name:"Business",rank:-1,off:0,monthly:0,yearly:0,perks:["Business prices","Free delivery","Boxes only"]};
 const isBusiness=()=>state.tier==="business";
@@ -1413,7 +1413,7 @@ const tierKey=()=>{ const k=state.tier; try{ if(TIERS[k]&&TIERS[k].monthly&&["du
 const curTier=()=>TIERS[tierKey()]||(isBusiness()?BUSINESS:VISITOR);
 const isVisitor=()=>!TIERS[state.tier]&&!isBusiness();
 const memberName0=()=>null;
-const off=()=>curTier().off;
+const off=()=>{ const t=curTier(); try{ if(t===TIERS.basic&&typeof goldOff==="function") return goldOff(); }catch(e){} return t.off; };
 const SIZES=[[350,"350g"],[500,"500g"],[1000,"1kg"]];
 const CSIZES=[[1,"120g bag"],[18,"Box of 18 × 120g"]];
 const sizeLabel=g=>[...SIZES,...CSIZES].find(s=>s[0]===g)[1];
@@ -1579,12 +1579,12 @@ const views={
     <section class="pattern member gut" aria-label="Join">
       <div class="small">Impala Handcrafted+</div>
       <div class="tiername" style="font-size:34px">Join Impala Club free.<br>Save on everything.</div>
-      <div class="small">Impala Club is free and gives you 5% off everything. Impala Gold is R99 a month and gives you 15% off everything. There is no limit on what you save.</div>
+      <div class="small">Impala Club is free and gives you 5% off everything. Impala Gold is R49.95 a month and gives you 10% off, on up to R5,000 of shopping a month.</div>
       <div class="trio"><button class="btn light" data-join="free">Join now</button></div>
     </section>
     <div class="stack" style="padding-bottom:8px">
       <div class="gut" style="display:flex;flex-direction:column;gap:4px"><p class="muted">Welcome to</p><h1>Impala Handcrafted</h1><p class="muted">Frozen fruit, smoothie blends and handcrafted crisps from Johannesburg.</p></div>
-      <div class="head gut"><div><h2>Popular right now</h2><span class="eyebrow">Normal prices shown · members save 5% to 15%</span></div><button class="link" data-goto="shop">Shop all</button></div>
+      <div class="head gut"><div><h2>Popular right now</h2><span class="eyebrow">Normal prices shown · members save 5% to 10%</span></div><button class="link" data-goto="shop">Shop all</button></div>
     </div>
     <div class="gut"><div class="pgrid" aria-label="Popular products">${POPULAR.map(byId).filter(p=>!isBusiness()||true).map(row).join("")}</div></div>
     <div class="gut" style="padding-top:16px">${homeBanners()}</div>
@@ -1614,7 +1614,7 @@ const views={
     const q=state.q.trim().toLowerCase();
     const list=q?PRODUCTS.filter(p=>(p.name+" "+(p.comp||"")+" "+(p.range||"")+" "+({crisps:"crisps chips",smoothie:"smoothie mix blend",grocery:"grocery groceries "+p.sub+" "+p.size}[p.cat]||"frozen fruit berries")).toLowerCase().includes(q)&&!(isBusiness()&&isGroc(p)))
       :state.cat==="saved"?PRODUCTS.filter(p=>state.favs.includes(p.id)):PRODUCTS.filter(p=>inCat(p,state.cat)&&(state.cat!=="grocery"||!state.gsub||(state.gsub==="best"?p.kvi==="H":p.sub===state.gsub)));
-    const gchips=!q&&state.cat==="grocery"?`<div class="chips gsubs" role="group" aria-label="Grocery aisle">${[["","All"],["best","Best prices"],...GSUBS.map(g=>[g[0],g[1]+" "+g[0]])].map(([k,l])=>`<button class="chip" data-gsub="${esc(k)}" aria-pressed="${(state.gsub||"")===k}">${esc(l)}</button>`).join("")}</div><p class="muted" style="font-size:12.5px">Fixed member prices, compared with typical supermarket prices. The 15% member discount applies to Impala products only. Product photos: Open Food Facts contributors, CC BY-SA 3.0. Packs may look different.</p>`:"";
+    const gchips=!q&&state.cat==="grocery"?`<div class="chips gsubs" role="group" aria-label="Grocery aisle">${[["","All"],["best","Best prices"],...GSUBS.map(g=>[g[0],g[1]+" "+g[0]])].map(([k,l])=>`<button class="chip" data-gsub="${esc(k)}" aria-pressed="${(state.gsub||"")===k}">${esc(l)}</button>`).join("")}</div><p class="muted" style="font-size:12.5px">Fixed member prices, compared with typical supermarket prices. The 10% member discount applies to Impala products only. Product photos: Open Food Facts contributors, CC BY-SA 3.0. Packs may look different.</p>`:"";
     return `<div class="stack gut">
       <div><h1>Shop</h1><p class="muted">${isBusiness()?"Boxes of frozen fruit and handcrafted potato crisps for your business.":"Frozen berries and fruit in 350g, 500g and 1kg bags. Handcrafted potato crisps in 120g packets or boxes of 18."}</p></div>
       ${shopNote()}
@@ -1716,7 +1716,7 @@ const views={
         ${t.monthly?`<div class="item"><span>Renews</span><span class="num">${renewDate()}</span></div>`:""}
         <div class="item"><span>Delivery</span><span>${isBusiness()?"Free for business accounts":"R5 per km"} · ${quickOn()&&!isBusiness()?`about ${quickMins()} min within ${quickKm()} km, or a 2-hour slot`:esc(SETTINGS.deliveryDays)}</span></div>
       </div>
-      ${state.tier==="free"?`<button class="upcard" data-view="plans"><span><small>Upgrade</small><b>Impala Gold</b><span>15% off everything for R99 a month</span></span><em>Upgrade</em></button>`:""}
+      ${state.tier==="free"?`<button class="upcard" data-view="plans"><span><small>Upgrade</small><b>Impala Gold</b><span>10% off for R49.95 a month</span></span><em>Upgrade</em></button>`:""}
       ${state.member&&state.member.business?`<div class="pickup"><b>Business account: ${esc(state.member.businessName||"")}</b><span>${state.appStatus==="approved"?"Approved. Thank you for trading with us.":state.appStatus==="declined"?"We couldn't approve this application. Please contact us.":state.appStatus==="unsent"?"Your application is saved on this device but wasn't sent. Please contact us to finish it.":(bizDocsDone()?"Application and documents received. We'll confirm your account within 2 working days.":"Application received. Please upload your documents below so we can approve your account.")}</span></div>${bizDocsBlock()}`:""}
       ${common}${staff}
       ${TIERS[state.tier]&&TIERS[state.tier].monthly?`<button class="btn danger block" id="cancel">Cancel Impala Gold</button>`:""}
@@ -1803,7 +1803,7 @@ const views={
       <section><h2>Terms and conditions</h2>
         <p><b>Orders.</b> An order is confirmed once we accept it and, where you pay upfront, once payment clears. We may cancel an order if a product sells out, and we'll refund anything you've paid for it.</p>
         <p><b>Prices.</b> Prices are in South African rand and include VAT where applicable. Membership discounts apply to personal members only. Business accounts buy at our normal prices.</p>
-        <p><b>Membership.</b> There are two plans. Impala Club is free and gives 5% off everything. Impala Gold is R99 a month, gives 15% off everything and renews monthly until you cancel. There is no limit on what a member can save. The Impala Gold fee is paid by card on our payment provider's secure page, and Gold prices apply once the fee is confirmed. When you cancel Impala Gold you move to Impala Club.</p>
+        <p><b>Membership.</b> There are two plans. Impala Club is free and gives 5% off everything. Impala Gold is R49.95 a month, gives 10% off on up to R5,000 of shopping a month, and renews monthly until you cancel. Shopping above R5,000 in a month is charged at Impala Club prices. The Impala Gold fee is paid by card on our payment provider's secure page, and Gold prices apply once the fee is confirmed. When you cancel Impala Gold you move to Impala Club.</p>
         <p><b>Delivery.</b> We deliver ${esc(s.deliveryDays||"on weekdays")} within ${esc(String(s.maxKm||""))} km of our Randburg store, at R5 per km (minimum delivery fee ${R(+s.minFee||0)}), with a minimum order of ${R(+s.minOrder||0)}. Orders placed before ${esc(s.cutoff||"12:00")} on a weekday can be delivered the same day. You can also collect for free from ${PICKUP}. Someone must be available to receive frozen stock.</p>
         <p><b>Business delivery.</b> Delivery is free for business accounts within our delivery area.</p>
         <p><b>Business pay-now discount.</b> Business customers get ${PAYNOW_PCT}% off the products (not delivery) when they pay by card, Instant EFT or EFT before dispatch. It doesn't apply to payment on delivery or collection, or to 14-day accounts. If payment isn't received before dispatch, we may remove the discount.</p>
@@ -2332,7 +2332,7 @@ function renderSheet(){
       ${suToggle()}
       <h2 id="sh">Choose your plan</h2>
       <div class="planpick" role="radiogroup" aria-label="Plans">${Object.entries(TIERS).map(([pk,pt])=>`<button type="button" class="pp pp-${pk} ${pk===k?"on":""}" role="radio" aria-checked="${pk===k}" data-jt="${pk}"><span class="pp-l"><b>${pt.name}</b><span>${pt.monthly?"Our best prices on every order":"Add your details and start saving"}</span></span><span class="pp-r"><b>${pt.off}% off</b><span>${pt.monthly?`R${pt.monthly} a month`:"Free"}</span></span></button>`).join("")}</div>
-      <p class="muted" style="font-size:13.5px">${t.monthly?`${t.name} is R${t.monthly} a month and gives ${t.off}% off everything, with no limit on what you save. You pay the fee by card on the next step, and shop at Impala Club prices until it is confirmed.`:`Impala Club is free. You get ${t.off}% off everything, with no limit on what you save.`}</p>
+      <p class="muted" style="font-size:13.5px">${t.monthly?`${t.name} is R${t.monthly} a month and gives ${t.off}% off, on up to R5,000 of shopping a month. You pay the fee by card on the next step, and shop at Impala Club prices until it is confirmed.`:`Impala Club is free. You get ${t.off}% off everything, with no limit on what you save.`}</p>
       <form id="signupForm" class="fields" novalidate>
         <label for="su-name">Full name</label><input id="su-name" autocomplete="name" value="${esc(m.name||"")}" required>
         <label for="su-email">Email</label><input id="su-email" type="email" autocomplete="email" value="${esc(m.email||"")}" required>
@@ -2520,7 +2520,7 @@ function renderSheet(){
         <div><span>${t.name}</span><span>${t.monthly?`R${t.monthly} a month`:"Free"}</span></div>
         <div><span>Your discount</span><span>${t.off}% off everything</span></div>
       </div>
-      <p class="muted" style="font-size:13px">${down?"You move to Impala Club now and keep 5% off everything. Your Impala Gold fee is not charged again.":"You pay the fee by card on the next step. Your 15% Gold prices start as soon as your payment is confirmed, and you keep your Impala Club prices until then."}</p>
+      <p class="muted" style="font-size:13px">${down?"You move to Impala Club now and keep 5% off everything. Your Impala Gold fee is not charged again.":"You pay the fee by card on the next step. Your 10% Gold prices start as soon as your payment is confirmed, and you keep your Impala Club prices until then."}</p>
       <button class="btn block" id="confirm">${down?"Switch to Impala Club":"Continue to payment"}</button>
       <button class="btn outline block" id="close">Not now</button></div>`;
   }
@@ -3770,7 +3770,7 @@ views.home=function(){
   const hero=isVisitor()?(()=>{ const ts=Object.values(TIERS), one=ts.length===1, t0=ts[0], min=Math.min(...ts.map(t=>t.monthly||0).filter(Boolean)), top=Math.max(...ts.map(t=>t.off||0));
     const line=`Impala Club is free. Save up to ${top}% on every order.`;
     return `<section class="vhero gut" aria-label="Join">
-      <button class="vh-card" data-join="free"><span><b>Impala membership</b><span>Impala Club free · Impala Gold R99 a month</span></span><em>Join free</em></button>
+      <button class="vh-card" data-join="free"><span><b>Impala membership</b><span>Impala Club free · Impala Gold R49.95 a month</span></span><em>Join free</em></button>
       <button class="vh-line" data-view="drive"><b>Drivers wanted</b><span>Apply</span></button>
     </section>`; })():"";
   const freeOver=SETTINGS.memberFreeOver!==""&&SETTINGS.memberFreeOver!=null?+SETTINGS.memberFreeOver:null;
@@ -4019,7 +4019,7 @@ function shopNote(){
   if(isBusiness()) return `<p class="shopnote">Normal prices for business accounts.</p>`;
   const ts=Object.values(TIERS), one=ts.length===1, from=Math.min(...ts.map(t=>+t.monthly||0)), top=Math.max(...ts.map(t=>+t.off||0));
   if(isVisitor()) return "";
-  return `<p class="shopnote ok">Your ${off()}% ${tierKey()==="basic"?"Gold":"Impala Club"} discount is already included in the prices below.</p>`;
+  return (typeof goldCapNote==="function"&&goldCapNote())||`<p class="shopnote ok">Your ${off()}% ${tierKey()==="basic"?"Gold":"Impala Club"} discount is already included in the prices below.</p>`;
 }
 
 // ================= Subscription boxes, loyalty points, referrals, PayFast, phone install =================
@@ -4728,13 +4728,13 @@ function orderNotice(){
   if(st==="loading") return `<div class="pickup"><b>Checking your membership…</b></div>`;
   if(st==="due"||st==="expired"){ const ps=state.payStyle||"5", ttl=st==="due"?"Membership not paid yet":"Membership expired", fee=R(feeDue());
     const lock='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-    if(ps==="1") return `<button class="paybar gut pb1" data-view="paymember"><span class="pb-t"><span>Pay ${fee} to start your 15% Gold prices</span></span><span class="pb-go">Pay now ›</span></button>`;
-    if(ps==="2") return `<button class="paybar gut pb2" data-view="paymember"><span class="pb-ic">${lock}</span><span class="pb-t"><small>Membership</small><b>Pay ${fee} to start your 15% Gold prices</b></span><span class="pb-go">Pay now</span></button>`;
-    if(ps==="3") return `<button class="paybar gut pb3" data-view="paymember"><span class="pb-in"><span class="pb-ic">${lock}</span><span class="pb-t"><b>One step left</b><span>Pay ${fee} to start your 15% Gold prices</span></span><span class="pb-go">Pay now</span></span></button>`;
-    if(ps==="4") return `<button class="paybar gut pb3 pb4" data-view="paymember"><span class="pb-in"><span class="pb-t"><b>${ttl}</b><span>Pay ${fee} to start your 15% Gold prices</span></span><span class="pb-go">Pay ${fee}</span></span></button>`;
-    if(ps==="5") return state.tab==="home"?"":`<button class="paybar gut pb1" data-view="paymember"><span class="pb-t"><span>${st==="expired"?`Impala Gold expired. Pay ${fee} to get your 15% Gold prices back`:`Pay ${fee} to start your 15% Gold prices`}</span></span><span class="pb-go">Pay now ›</span></button>`;
+    if(ps==="1") return `<button class="paybar gut pb1" data-view="paymember"><span class="pb-t"><span>Pay ${fee} to start your 10% Gold prices</span></span><span class="pb-go">Pay now ›</span></button>`;
+    if(ps==="2") return `<button class="paybar gut pb2" data-view="paymember"><span class="pb-ic">${lock}</span><span class="pb-t"><small>Membership</small><b>Pay ${fee} to start your 10% Gold prices</b></span><span class="pb-go">Pay now</span></button>`;
+    if(ps==="3") return `<button class="paybar gut pb3" data-view="paymember"><span class="pb-in"><span class="pb-ic">${lock}</span><span class="pb-t"><b>One step left</b><span>Pay ${fee} to start your 10% Gold prices</span></span><span class="pb-go">Pay now</span></span></button>`;
+    if(ps==="4") return `<button class="paybar gut pb3 pb4" data-view="paymember"><span class="pb-in"><span class="pb-t"><b>${ttl}</b><span>Pay ${fee} to start your 10% Gold prices</span></span><span class="pb-go">Pay ${fee}</span></span></button>`;
+    if(ps==="5") return state.tab==="home"?"":`<button class="paybar gut pb1" data-view="paymember"><span class="pb-t"><span>${st==="expired"?`Impala Gold expired. Pay ${fee} to get your 10% Gold prices back`:`Pay ${fee} to start your 10% Gold prices`}</span></span><span class="pb-go">Pay now ›</span></button>`;
   }
-  if(st==="due"||st==="expired") return `<button class="paybar gut" data-view="paymember"><span class="pb-t"><b>${st==="due"?"Membership not paid yet":"Membership expired"}</b><span>Pay ${R(feeDue())} to start your 15% Gold prices</span></span><span class="pb-go">Pay now</span></button>`;
+  if(st==="due"||st==="expired") return `<button class="paybar gut" data-view="paymember"><span class="pb-t"><b>${st==="due"?"Membership not paid yet":"Membership expired"}</b><span>Pay ${R(feeDue())} to start your 10% Gold prices</span></span><span class="pb-go">Pay now</span></button>`;
   return "";
 }
 function fullNotice(){ if(isVisitor()||ordersPaused()||!maxDay()||!Object.keys(state.cart).length) return ""; let day; try{ day=orderWhen().deliverOn; }catch(e){ return ""; }
@@ -4765,7 +4765,7 @@ views.paymember=function(){
   if(st==="paid") return head+`<div class="prog ok"><b>Your ${esc(t.name)} membership is active</b><span>Paid until ${payDate(MY_PAY.paidUntil)}.</span></div><button class="btn block" data-tab="shop">Go to the shop</button></div>`;
   if(st==="demo") return head+`<div class="pickup"><b>Membership payments are checked in the live app</b><span>This view cannot reach the shop's records, so ordering is open here for testing.</span></div></div>`;
   if(st==="loading") return head+`<div class="pickup"><b>Checking your membership…</b></div></div>`;
-  return head+`<div class="pickup"><b>${st==="expired"?`Your membership ended on ${payDate(MY_PAY.paidUntil)}`:"One step left: pay your membership"}</b><span>Your 15% Gold prices start as soon as we have confirmed your payment, and then run for one month. Until then you shop at Impala Club prices, 5% off everything.</span></div>
+  return head+`<div class="pickup"><b>${st==="expired"?`Your membership ended on ${payDate(MY_PAY.paidUntil)}`:"One step left: pay your membership"}</b><span>Your 10% Gold prices start as soon as we have confirmed your payment, and then run for one month. Until then you shop at Impala Club prices, 5% off everything.</span></div>
     <div class="list"><div class="item"><span>${esc(t.name)}</span><span class="num">${R(amt)}${amt!==+t.monthly?" first month":" a month"}</span></div>
       <div class="item"><span>How you pay</span><span class="num">Card</span></div>
       <div class="item"><span>Your payment reference</span><span class="num sel">${esc(ref)}</span></div></div>
@@ -4878,7 +4878,7 @@ function homeVariant(v,mem){
   const pop=POPULAR.map(byId).filter(Boolean);
   const tail=`<div class="gut" style="padding-block:20px 16px;display:flex;flex-direction:column;gap:12px">${vis?"":mem}${homeBanners()}${drv}</div><div class="gut" style="padding-bottom:18px">${socialRow()}</div>${cartBar()}`;
   const top=`${whereBar()}${liveBar()}${restockNudge()}`;
-  const joinStrip=vis?`<button class="hv-strip gut" data-join="free"><span><b>${club}</b> · save 5% to 15%</span><em>${joinTxt}</em></button>`:"";
+  const joinStrip=vis?`<button class="hv-strip gut" data-join="free"><span><b>${club}</b> · save 5% to 10%</span><em>${joinTxt}</em></button>`:"";
   const priceOf=q=>{ try{ const g=defG(q); return R(vis||isBusiness()?listPrice(q,g,1):memberPrice(q,g,1)); }catch(e){ return ""; } };
   if(v==="D"){ // black top with search, round categories, product rail
     const circ=(k,q,l)=>`<button class="hv-circ" data-cattile="${k}"><span>${q?pack(q,defG(q)):`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 21s-8-5.3-8-11.2A4.6 4.600 0 0 1 12 7a4.600 4.600 0 0 1 8 2.800C20 15.700 12 21 12 21z"/></svg>`}</span><b>${l}</b></button>`;
@@ -4915,11 +4915,11 @@ function homeVariant(v,mem){
       :js==="5"||js==="6"||js==="9"?""
       :js==="7"?`<div class="gut" style="padding-top:14px"><button class="jn-card" data-join="free"><span class="jc-top"><small>Member card</small><i>${offTop}% off</i></span><b>${club}</b><span class="jc-bot"><span>Gold prices on every order · ${quickOn()?quickMins()+" minute delivery":"fast delivery"}</span><em>${joinTxt}</em></span></button></div>`
       :js==="8"?`<div class="gut" style="padding-top:14px"><button class="jn-photo" data-join="free"><span class="jp-pic">${fruit?pack(fruit,defG(fruit)):""}</span><span class="jp-t"><b>Members save ${offTop}%</b><span>${club}</span><em>${joinTxt}</em></span></button></div>`
-      :`<button class="hv-strip gut" data-join="free"><span><b>${club}</b> · save 5% to 15%</span><em>${joinTxt}</em></button>`;
+      :`<button class="hv-strip gut" data-join="free"><span><b>${club}</b> · save 5% to 10%</span><em>${joinTxt}</em></button>`;
     const jfloat=vis&&js==="5"?`<button class="jn-float" data-join="free"><span><b>${club}</b> · save ${offTop}%</span><em>${joinTxt}</em></button>`:"";
     const top2=vis&&js==="6"?top.replace('</button></div><!--wb-->',`</button><button class="wb-join" data-join="free">${joinTxt}</button></div><!--wb-->`).replace(/<span class="wb-(chev|eta)"[^>]*>[^<]*<\/span>/,""):top;
     const due=!vis&&((state.payStyle||"5")==="5")&&typeof clubPayState==="function"&&["due","expired"].includes(clubPayState());
-    const jtile=due?`<button class="jn-tile" data-view="paymember"><small>${clubPayState()==="expired"?"Membership expired":"One step left"}</small><b>${clubPayState()==="expired"?"Renew Impala Gold":"Impala Gold"}</b><span>Pay your fee to start your 15% Gold prices. You shop at Impala Club prices until then.</span><em>Pay ${R(feeDue())}</em></button>`:vis&&js==="9"?`<div class="jv v2"><i class="hd">Members save</i><button class="jx g" data-join="free"><small>Free to join</small><b>Impala Club</b><strong>5% off</strong><span>everything</span><em>Join free</em></button><button class="jx p" data-join="club"><small>R99 a month</small><b>Impala Gold</b><strong>15% off</strong><span>everything</span><em>Join</em></button></div>`:"";
+    const jtile=due?`<button class="jn-tile" data-view="paymember"><small>${clubPayState()==="expired"?"Membership expired":"One step left"}</small><b>${clubPayState()==="expired"?"Renew Impala Gold":"Impala Gold"}</b><span>Pay your fee to start your 10% Gold prices. You shop at Impala Club prices until then.</span><em>Pay ${R(feeDue())}</em></button>`:vis&&js==="9"?`<div class="jv v2"><i class="hd">Members save</i><button class="jx g" data-join="free"><small>Free to join</small><b>Impala Club</b><strong>5% off</strong><span>everything</span><em>Join free</em></button><button class="jx p" data-join="club"><small>R49.95 a month</small><b>Impala Gold</b><strong>10% off</strong><span>everything</span><em>Join</em></button></div>`:"";
     return `${top2}${jv}${jfloat}
       <div class="stack gut" style="padding-block:14px 0;gap:14px">${hello}${search}
       <div class="chips catrow">${[["fruit","Berries"],["crisps","Crisps"],["saved","My Loves"]].map(([k,l])=>`<button class="chip" data-cattile="${k}">${l}</button>`).join("")}<button class="chip" data-goto="shop">Shop all</button></div>
@@ -4929,7 +4929,7 @@ function homeVariant(v,mem){
   const big=(k,p,h,s)=>p?`<button class="hv-big" data-cattile="${k}"><span class="hv-bp">${pack(p,defG(p))}</span><span class="hv-bt"><b>${h}</b><span>${s}</span></span><em>Shop</em></button>`:"";
   return `${top}<div class="stack gut" style="padding-block:16px 0;gap:14px">${hello}${search}
     ${big("fruit",fruit,"Frozen berries and fruit","350g, 500g and 1kg bags")}${big("crisps",crisp,"Handcrafted crisps","120g packets")}
-    ${vis?`<button class="vh-card" data-join="free"><span><b>Impala membership</b><span>Impala Club free · Impala Gold R99 a month</span></span><em>Join free</em></button>`:""}</div>
+    ${vis?`<button class="vh-card" data-join="free"><span><b>Impala membership</b><span>Impala Club free · Impala Gold R49.95 a month</span></span><em>Join free</em></button>`:""}</div>
     ${rail("Popular right now","",pop)}${tail}`;
 }
 
@@ -6736,6 +6736,27 @@ const payBrand=()=>paystackOn()?"Paystack":"PayFast";
     const i=h.indexOf(mark); return i<0?add+h:h.slice(0,i)+add+h.slice(i); };
   const xr0=extraSettingsRead; extraSettingsRead=function(){ const o=xr0.apply(this,arguments), el=$("#st-paystackCheckout"); if(el) o.paystackCheckout=el.value==="yes"?"yes":"no"; return o; };
 }
+
+
+// ================= Impala Gold: 10% off on the first R5,000 of shopping in a calendar month =================
+// Gold members get the Gold discount on up to GOLD_CAP of shopping (at normal prices) per calendar month.
+// Shopping above that is at the Impala Club discount. A cart that crosses the limit gets a blended percentage,
+// so the part under the limit still gets the Gold discount. Cancelled orders do not count.
+var GOLD_CAP=5000;
+var goldMonthSpent=function(){ var now=new Date(), sum=0, list=[]; try{ list=myOrders()||[]; }catch(e){}
+  for(var i=0;i<list.length;i++){ var o=list[i]; if(!o||o.status==="cancelled"||!o.at) continue; var d=new Date(o.at);
+    if(d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()) sum+=(o.subtotal!=null?+o.subtotal:+o.total)||0; }
+  return r2(sum); };
+var goldLeft=function(){ return r2(Math.max(0,GOLD_CAP-goldMonthSpent())); };
+var goldCartList=function(){ var s=0; for(var k in state.cart){ var x=parseKey(k); if(x.p&&x.p.cat!=="grocery") s+=listPrice(x.p,x.g,x.n)*state.cart[k]; } return s; };
+var goldOff=function(){ var g=TIERS.basic.off, c=TIERS.free.off, left=goldLeft(), cart=goldCartList();
+  if(left<=0) return c; if(cart<=left+0.004) return g; return (g*left+c*(cart-left))/cart; };
+var goldCapNote=function(){ try{ if(tierKey()!=="basic") return ""; }catch(e){ return ""; }
+  var g=TIERS.basic.off, c=TIERS.free.off, left=goldLeft(), cart=goldCartList(), cap=rand(GOLD_CAP);
+  var nx=new Date(); nx=new Date(nx.getFullYear(),nx.getMonth()+1,1); var when=nx.toLocaleDateString("en-ZA",{day:"numeric",month:"long"});
+  if(left<=0) return '<p class="shopnote ok">You have used your '+cap+' of Gold shopping for this month. Until '+when+' you pay Impala Club prices ('+c+'% off).</p>';
+  if(cart>left+0.004) return '<p class="shopnote ok">You have '+R(left)+' of your '+cap+' Gold shopping left this month. That part of your cart gets '+g+'% off and the rest gets '+c+'% off.</p>';
+  return '<p class="shopnote ok">Your '+g+'% Gold discount is already included in the prices below. You have '+R(left)+' of your '+cap+' Gold shopping left this month.</p>'; };
 
 render();
 </script>
