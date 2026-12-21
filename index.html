@@ -1075,7 +1075,7 @@ const VISITOR={name:"Visitor",rank:-1,off:0,monthly:0,yearly:0,perks:[]};
 const TIERS = {
   free:  {name:"Impala Club", short:"Impala Club", rank:0, off:5, monthly:0, yearly:0,
             perks:["5% off everything, every order","Free to join, no card needed","First look at new fruit"]},
-  basic: {name:"Impala Gold", short:"Impala Gold", rank:1, off:10, monthly:49.95, yearly:499.5,
+  basic: {name:"Impala Gold", short:"Impala Gold", rank:1, off:10, monthly:49, yearly:490,
             perks:["10% off everything you buy","Discount on up to R5,000 of shopping a month","First look at new fruit","Members-only specials"]}
 };
 // Price list supplied by Impala: fruit prices are for 350g; 500g and 1kg are worked out pro rata
@@ -1579,7 +1579,7 @@ const views={
     <section class="pattern member gut" aria-label="Join">
       <div class="small">Impala Handcrafted+</div>
       <div class="tiername" style="font-size:34px">Join Impala Club free.<br>Save on everything.</div>
-      <div class="small">Impala Club is free and gives you 5% off everything. Impala Gold is R49.95 a month and gives you 10% off, on up to R5,000 of shopping a month.</div>
+      <div class="small">Impala Club is free and gives you 5% off everything. Impala Gold is R49 a month and gives you 10% off, on up to R5,000 of shopping a month.</div>
       <div class="trio"><button class="btn light" data-join="free">Join now</button></div>
     </section>
     <div class="stack" style="padding-bottom:8px">
@@ -1716,7 +1716,7 @@ const views={
         ${t.monthly?`<div class="item"><span>Renews</span><span class="num">${renewDate()}</span></div>`:""}
         <div class="item"><span>Delivery</span><span>${isBusiness()?"Free for business accounts":"R5 per km"} · ${quickOn()&&!isBusiness()?`about ${quickMins()} min within ${quickKm()} km, or a 2-hour slot`:esc(SETTINGS.deliveryDays)}</span></div>
       </div>
-      ${state.tier==="free"?`<button class="upcard" data-view="plans"><span><small>Upgrade</small><b>Impala Gold</b><span>10% off for R49.95 a month</span></span><em>Upgrade</em></button>`:""}
+      ${state.tier==="free"?`<button class="upcard" data-view="plans"><span><small>Upgrade</small><b>Impala Gold</b><span>10% off for R49 a month</span></span><em>Upgrade</em></button>`:""}
       ${state.member&&state.member.business?`<div class="pickup"><b>Business account: ${esc(state.member.businessName||"")}</b><span>${state.appStatus==="approved"?"Approved. Thank you for trading with us.":state.appStatus==="declined"?"We couldn't approve this application. Please contact us.":state.appStatus==="unsent"?"Your application is saved on this device but wasn't sent. Please contact us to finish it.":(bizDocsDone()?"Application and documents received. We'll confirm your account within 2 working days.":"Application received. Please upload your documents below so we can approve your account.")}</span></div>${bizDocsBlock()}`:""}
       ${common}${staff}
       ${TIERS[state.tier]&&TIERS[state.tier].monthly?`<button class="btn danger block" id="cancel">Cancel Impala Gold</button>`:""}
@@ -1803,7 +1803,7 @@ const views={
       <section><h2>Terms and conditions</h2>
         <p><b>Orders.</b> An order is confirmed once we accept it and, where you pay upfront, once payment clears. We may cancel an order if a product sells out, and we'll refund anything you've paid for it.</p>
         <p><b>Prices.</b> Prices are in South African rand and include VAT where applicable. Membership discounts apply to personal members only. Business accounts buy at our normal prices.</p>
-        <p><b>Membership.</b> There are two plans. Impala Club is free and gives 5% off everything. Impala Gold is R49.95 a month, gives 10% off on up to R5,000 of shopping a month, and renews monthly until you cancel. Shopping above R5,000 in a month is charged at Impala Club prices. The Impala Gold fee is paid by card on our payment provider's secure page, and Gold prices apply once the fee is confirmed. When you cancel Impala Gold you move to Impala Club.</p>
+        <p><b>Membership.</b> There are two plans. Impala Club is free and gives 5% off everything. Impala Gold is R49 a month, gives 10% off on up to R5,000 of shopping a month, and renews monthly until you cancel. Shopping above R5,000 in a month is charged at Impala Club prices. The Impala Gold fee is paid by card on our payment provider's secure page, and Gold prices apply once the fee is confirmed. When you cancel Impala Gold you move to Impala Club.</p>
         <p><b>Delivery.</b> We deliver ${esc(s.deliveryDays||"on weekdays")} within ${esc(String(s.maxKm||""))} km of our Randburg store, at R5 per km (minimum delivery fee ${R(+s.minFee||0)}), with a minimum order of ${R(+s.minOrder||0)}. Orders placed before ${esc(s.cutoff||"12:00")} on a weekday can be delivered the same day. You can also collect for free from ${PICKUP}. Someone must be available to receive frozen stock.</p>
         <p><b>Business delivery.</b> Delivery is free for business accounts within our delivery area.</p>
         <p><b>Business pay-now discount.</b> Business customers get ${PAYNOW_PCT}% off the products (not delivery) when they pay by card, Instant EFT or EFT before dispatch. It doesn't apply to payment on delivery or collection, or to 14-day accounts. If payment isn't received before dispatch, we may remove the discount.</p>
@@ -3770,7 +3770,7 @@ views.home=function(){
   const hero=isVisitor()?(()=>{ const ts=Object.values(TIERS), one=ts.length===1, t0=ts[0], min=Math.min(...ts.map(t=>t.monthly||0).filter(Boolean)), top=Math.max(...ts.map(t=>t.off||0));
     const line=`Impala Club is free. Save up to ${top}% on every order.`;
     return `<section class="vhero gut" aria-label="Join">
-      <button class="vh-card" data-join="free"><span><b>Impala membership</b><span>Impala Club free · Impala Gold R49.95 a month</span></span><em>Join free</em></button>
+      <button class="vh-card" data-join="free"><span><b>Impala membership</b><span>Impala Club free · Impala Gold R49 a month</span></span><em>Join free</em></button>
       <button class="vh-line" data-view="drive"><b>Drivers wanted</b><span>Apply</span></button>
     </section>`; })():"";
   const freeOver=SETTINGS.memberFreeOver!==""&&SETTINGS.memberFreeOver!=null?+SETTINGS.memberFreeOver:null;
@@ -4919,7 +4919,7 @@ function homeVariant(v,mem){
     const jfloat=vis&&js==="5"?`<button class="jn-float" data-join="free"><span><b>${club}</b> · save ${offTop}%</span><em>${joinTxt}</em></button>`:"";
     const top2=vis&&js==="6"?top.replace('</button></div><!--wb-->',`</button><button class="wb-join" data-join="free">${joinTxt}</button></div><!--wb-->`).replace(/<span class="wb-(chev|eta)"[^>]*>[^<]*<\/span>/,""):top;
     const due=!vis&&((state.payStyle||"5")==="5")&&typeof clubPayState==="function"&&["due","expired"].includes(clubPayState());
-    const jtile=due?`<button class="jn-tile" data-view="paymember"><small>${clubPayState()==="expired"?"Membership expired":"One step left"}</small><b>${clubPayState()==="expired"?"Renew Impala Gold":"Impala Gold"}</b><span>Pay your fee to start your 10% Gold prices. You shop at Impala Club prices until then.</span><em>Pay ${R(feeDue())}</em></button>`:vis&&js==="9"?`<div class="jv v2"><i class="hd">Members save</i><button class="jx g" data-join="free"><small>Free to join</small><b>Impala Club</b><strong>5% off</strong><span>everything</span><em>Join free</em></button><button class="jx p" data-join="club"><small>R49.95 a month</small><b>Impala Gold</b><strong>10% off</strong><span>everything</span><em>Join</em></button></div>`:"";
+    const jtile=due?`<button class="jn-tile" data-view="paymember"><small>${clubPayState()==="expired"?"Membership expired":"One step left"}</small><b>${clubPayState()==="expired"?"Renew Impala Gold":"Impala Gold"}</b><span>Pay your fee to start your 10% Gold prices. You shop at Impala Club prices until then.</span><em>Pay ${R(feeDue())}</em></button>`:vis&&js==="9"?`<div class="jv v2"><i class="hd">Members save</i><button class="jx g" data-join="free"><small>Free to join</small><b>Impala Club</b><strong>5% off</strong><span>everything</span><em>Join free</em></button><button class="jx p" data-join="club"><small>R49 a month</small><b>Impala Gold</b><strong>10% off</strong><span>everything</span><em>Join</em></button></div>`:"";
     return `${top2}${jv}${jfloat}
       <div class="stack gut" style="padding-block:14px 0;gap:14px">${hello}${search}
       <div class="chips catrow">${[["fruit","Berries"],["crisps","Crisps"],["saved","My Loves"]].map(([k,l])=>`<button class="chip" data-cattile="${k}">${l}</button>`).join("")}<button class="chip" data-goto="shop">Shop all</button></div>
@@ -4929,7 +4929,7 @@ function homeVariant(v,mem){
   const big=(k,p,h,s)=>p?`<button class="hv-big" data-cattile="${k}"><span class="hv-bp">${pack(p,defG(p))}</span><span class="hv-bt"><b>${h}</b><span>${s}</span></span><em>Shop</em></button>`:"";
   return `${top}<div class="stack gut" style="padding-block:16px 0;gap:14px">${hello}${search}
     ${big("fruit",fruit,"Frozen berries and fruit","350g, 500g and 1kg bags")}${big("crisps",crisp,"Handcrafted crisps","120g packets")}
-    ${vis?`<button class="vh-card" data-join="free"><span><b>Impala membership</b><span>Impala Club free · Impala Gold R49.95 a month</span></span><em>Join free</em></button>`:""}</div>
+    ${vis?`<button class="vh-card" data-join="free"><span><b>Impala membership</b><span>Impala Club free · Impala Gold R49 a month</span></span><em>Join free</em></button>`:""}</div>
     ${rail("Popular right now","",pop)}${tail}`;
 }
 
