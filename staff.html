@@ -5234,10 +5234,12 @@ if(PV60) (async()=>{ try{ const d=await window.claude?.use?.("db"); if(d){ PV60=
   });
   // Coming back from PayFast: ?ihpaid=ORDER or ?ihcancel=ORDER on the app address.
   try{ const q=new URLSearchParams(location.search), okNo=q.get("ihpaid"), noNo=q.get("ihcancel"), no=okNo||noNo;
-    if(no&&/^IH-[\w-]{4,24}$/.test(no)){ history.replaceState(null,"",location.pathname+location.hash);
+    if(no&&/^IH-[\w-]{4,24}$/.test(no)){ try{ const rf=q.get("reference")||q.get("trxref")||""; if(okNo&&/^[A-Za-z0-9.=-]{6,60}$/.test(rf)&&!localStorage.getItem("impala-paystack-ref")) localStorage.setItem("impala-paystack-ref",JSON.stringify({ref:rf,no,at:Date.now()})); }catch(e){}
+      const viaPs=(()=>{ try{ return !!localStorage.getItem("impala-paystack-ref"); }catch(e){ return false; } })();
+      history.replaceState(null,"",location.pathname+location.hash);
       state.tab="track"; state.trackNo=no; state.payOrder=no; state.sheet=okNo?"s60paid":"pay";
       if(noNo) setTimeout(()=>toast("Payment cancelled. Nothing was charged"),900);
-      if(okNo){ let n=0; const tick=()=>{ const o=myOrders().find(x=>x.no===no); if(o){ if(!o.paid&&!o.payClaimed) updateOrder(UID||"local",no,{payClaimed:true,payClaimedAt:new Date().toISOString(),payVia:"payfast-return"}); return; } if(++n<30) setTimeout(tick,700); }; setTimeout(tick,700); } } }catch(e){}
+      if(okNo){ let n=0; const tick=()=>{ const o=myOrders().find(x=>x.no===no); if(o){ if(!o.paid&&!o.payClaimed&&!viaPs) updateOrder(UID||"local",no,{payClaimed:true,payClaimedAt:new Date().toISOString(),payVia:"payfast-return"}); return; } if(++n<30) setTimeout(tick,700); }; setTimeout(tick,700); } } }catch(e){}
 }
 
 { const pm0=payMethods; payMethods=function(){ const l=pm0.apply(this,arguments); if(PV60&&!pfOn()) for(const m of l){ if(m[0]==="card") m[2]="Pay now on our secure card payment page"; if(m[0]==="instanteft") m[2]="Pay now from your banking app"; } return l; }; }
@@ -6307,7 +6309,7 @@ let BARCODES={}, barcodesRef=null, SCAN=null, ownMenu=null;
 // database, and the order shows as paid by itself. No secret key is in the app.
 Object.assign(DEFAULT_SETTINGS,{paystackCheckout:"no"}); SETTINGS={...DEFAULT_SETTINGS,...SETTINGS};
 const paystackOn=()=>SETTINGS.paystackCheckout==="yes";
-const payBrand=()=>paystackOn()?"Paystack":"PayFast";
+const payBrand=()=>paystackOn()||!/^\d{5,12}$/.test(String(SETTINGS.payfastId||""))?"Paystack":"PayFast";
 { const cfg=()=>window.IMPALA_CONFIG||{}, REFKEY="impala-paystack-ref";
   const fnUrl=()=>{ const u=String(cfg().supabaseUrl||"").replace(/\/+$/,""); return /^https:\/\/[^\s"<>]+$/.test(u)||/^http:\/\/(localhost|127\.0\.0\.1)[:\/]/.test(u)?u+"/functions/v1/paystack":""; };
   const token=()=>{ try{ const s=JSON.parse(localStorage.getItem("impala-auth")||"null"); return s&&s.access_token&&(+s.expires_at||0)*1000>Date.now()+5000?s.access_token:""; }catch(e){ return ""; } };
@@ -6328,13 +6330,13 @@ const payBrand=()=>paystackOn()?"Paystack":"PayFast";
     }catch(x){ fail("Couldn't open the payment page. Check your connection and try again."); }
   },true);
   // Back from Paystack (or the app reopened later): ask our payment function to check the payment.
-  const check=n=>{ const p=pending(); if(!p||!paystackOn()||!fnUrl()) return;
-    const again=()=>{ if(n<12) setTimeout(()=>check(n+1),n<4?2500:8000); };
+  const check=n=>{ const p=pending(); if(!p||!fnUrl()) return;
+    const again=()=>{ if(n<12) setTimeout(()=>check(n+1),n<4?2500:8000); else { try{ window.__ihPayResult&&window.__ihPayResult("waiting",p); }catch(e){} } };
     if(!token()) return again();
     ask({action:"confirm",reference:p.ref}).then(r=>r.ok?r.json():null).then(j=>{ const s=j&&j.status;
-      if(s==="success"||s==="failed"||s==="reversed") return pending(null);
+      if(s==="success"||s==="failed"||s==="reversed"){ pending(null); try{ window.__ihPayResult&&window.__ihPayResult(s,p); }catch(e){} return; }
       again(); }).catch(again); };
-  setTimeout(()=>check(0),1500);
+  setTimeout(()=>check(0),1500); window.__ihPayCheck=()=>check(0);
   document.addEventListener("visibilitychange",()=>{ if(!document.hidden) check(8); });
   // Staff: the switch in Shop settings.
   const xf0=extraSettingsFields; extraSettingsFields=function(){ const h=xf0.apply(this,arguments), s=SETTINGS, mark='<h3 class="fh">PayFast</h3>';
@@ -6632,6 +6634,75 @@ if(!window.IMPALA_BACKOFFICE){
       const i=h.indexOf('<div class="drvbtns">'); if(i<0) return h; return h.slice(0,i)+pick+PRE.soldBox(o,true)+sold+row+h.slice(i); }catch(e){ return h; } };
   if(!BO){ const tr0=views.track; views.track=function(){ const h=tr0.apply(this,arguments); try{ const o=myOrders().find(x=>x.no===state.trackNo)||activeOrders()[0]||[...myOrders()].pop(); const box=o?PRE.soldBox(o,false):""; if(!box) return h;
       const i=h.indexOf("</section>"); return i<0?h+`<div class="gut">${box}</div>`:h.slice(0,i+10)+`<div class="gut">${box}</div>`+h.slice(i+10); }catch(e){ return h; } }; }
+}
+
+// ================= After paying: no stuck "Confirming" pop-up, and a calm screen (21 Dec 2026) =================
+// 1. Back from Paystack, the app always asks our payment function to confirm (it no longer gives up when the shop
+//    settings have not loaded yet), then fetches the order again. If confirming takes long, the pop-up says so plainly.
+// 2. A data update no longer rebuilds a screen or pop-up that has not changed, and an open pop-up no longer slides in again.
+{ const st=document.createElement("style"); st.textContent=`.sheet-wrap.ihstill>*{animation:none !important}`; document.head.appendChild(st);
+  const fresh=()=>{ try{ window.dispatchEvent(new Event("online")); }catch(e){} };
+  let waitNo="", slow=false, lost=false;
+  const onPaid=()=>state.sheet==="s60paid";
+  window.__ihPayResult=function(s,p){
+    if(s==="success"){ slow=false; fresh(); setTimeout(fresh,2500); setTimeout(fresh,8000); return; }
+    if(s==="waiting"){ if(onPaid()){ const o=myOrders().find(x=>x.no===state.payOrder); if(o&&!o.paid){ slow=true; render(true); } } return; }
+    if((s==="failed"||s==="reversed")&&onPaid()&&p&&p.no===state.payOrder){ const o=myOrders().find(x=>x.no===state.payOrder);
+      if(o&&!o.paid){ slow=false; state.sheet="pay"; render(true); setTimeout(()=>toast("That payment did not go through. Please try again"),300); } } };
+  // Came back from the payment page: if the order cannot be opened here after 20 seconds, say so instead of spinning for ever.
+  if(state.sheet==="s60paid"&&state.payOrder){ waitNo=state.payOrder;
+    setTimeout(()=>{ if(onPaid()&&state.payOrder===waitNo&&!myOrders().some(x=>x.no===waitNo)){ lost=true; render(true); } },20000); }
+  const rsP=renderSheet; renderSheet=function(){ const r=rsP.apply(this,arguments);
+    try{ if(state.sheet==="s60paid"){ const w=[...document.querySelectorAll(".sheet-wrap")].pop(), sh=w&&w.querySelector(".sheet"), o=myOrders().find(x=>x.no===state.payOrder);
+        if(sh&&!o&&lost&&state.payOrder===waitNo) sh.innerHTML=`<div class="grab"></div><h2 id="sh" style="text-align:center">We couldn't open your order here</h2>
+          <p class="muted" style="text-align:center">Order ${esc(state.payOrder)} was placed with a different login or on a different phone or computer. If you paid, your payment is safe. Open the app where you ordered, or sign in on the Account page, to see it.</p>
+          <button class="btn outline block" id="close">Close</button>`;
+        else if(sh&&o&&!o.paid&&slow){ const h=sh.querySelector("h2"), p=sh.querySelector("p.muted"), sp=sh.querySelector(".s60wait"), c=sh.querySelector("#close");
+          if(sp) sp.remove(); if(h) h.textContent="Still confirming your payment";
+          if(p) p.textContent=`This is taking longer than usual. You do not need to pay again. Your order will show as paid as soon as ${payBrand()} confirms it. If it still shows unpaid in an hour, please contact us.`;
+          if(c&&!sh.querySelector("#ihRecheck")) c.insertAdjacentHTML("beforebegin",`<button class="btn block" id="ihRecheck">Check again</button>`); } } }catch(e){}
+    return r; };
+  document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("#ihRecheck"); if(!b) return;
+    slow=false; render(true); fresh(); try{ window.__ihPayCheck&&window.__ihPayCheck(); }catch(x){} });
+
+  // ---- A calm screen ----
+  // The app redraws the whole screen whenever shared data arrives. If the redraw gives exactly what is already showing, keep
+  // what is showing (so nothing blinks, and a tap or typed text is not lost). A redraw the customer caused is never skipped.
+  // (Customer app only. The back office adds its own screens after this, so it keeps redrawing the usual way.)
+  if(!window.IMPALA_BACKOFFICE){
+  const moved=new Set(); document.addEventListener("scroll",e=>{ const t=e.target; if(t&&t.nodeType===1&&t.id!=="screen") moved.add(t); },true);
+  let lastInput=0; for(const k of ["pointerdown","click","change","submit"]) document.addEventListener(k,()=>{ lastInput=Date.now(); },true);
+  document.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" ") lastInput=Date.now(); },true);
+  let lastTyped=0; document.addEventListener("input",()=>{ lastTyped=Date.now(); },true);
+  // Text was typed and then something was tapped: the redraw may be meant to clear the box, so it is not skipped.
+  const typedThenTapped=root=>lastInput>=lastTyped&&[...root.querySelectorAll("input:not([type=checkbox]):not([type=radio]),textarea")].some(c=>c.value!==c.defaultValue);
+  const touched=root=>[...root.querySelectorAll("input[type=checkbox],input[type=radio],select")].some(c=>c.tagName==="SELECT"?[...c.options].some(o=>o.selected!==o.defaultSelected):c.checked!==c.defaultChecked);
+  // "fresh" is what a redraw gives; "settled" is the same screen a second later, after the drop-downs and other helpers have finished with it.
+  const memo=()=>({fresh:null,settled:null,timers:[]});
+  const note=(m,html,read)=>{ m.fresh=html; m.settled=null; (m.timers||[]).forEach(clearTimeout); const at=Date.now(); m.timers=[0,600,1500].map(ms=>setTimeout(()=>{ try{ if(lastInput<at) m.settled=read(); }catch(e){} },ms)); };
+  const same=(m,cur,html)=>cur!==null&&m.fresh!==null&&html===m.fresh&&(cur===m.fresh||cur===m.settled);
+  const scM=memo(); let shM=memo(), shNode=null;
+  const rCalm=render; render=function(keep){
+    let sc=null, cur=null, kids=null, y=0, spots=null, ae=null, ow=null, owCur=null, owY=0, quiet=false;
+    try{ sc=$("#screen"); let ev=null; try{ ev=window.event; }catch(x){} quiet=!!keep&&!ev&&!!sc;
+      ow=document.querySelector(".sheet-wrap"); if(ow){ const s0=ow.querySelector(".sheet"); owY=s0?s0.scrollTop:0; if(quiet&&ow===shNode&&!touched(ow)&&!typedThenTapped(ow)) owCur=ow.innerHTML; }
+      if(quiet&&!touched(sc)&&!typedThenTapped(sc)){ cur=sc.innerHTML; kids=[...sc.childNodes]; y=sc.scrollTop; ae=document.activeElement;
+        spots=[...moved].filter(n=>sc.contains(n)).map(n=>[n,n.scrollLeft,n.scrollTop]); }
+      for(const n of [...moved]) if(!document.contains(n)) moved.delete(n); }catch(e){ cur=null; owCur=null; }
+    const r=rCalm.apply(this,arguments);
+    try{ const html=sc.innerHTML;
+      if(same(scM,cur,html)){ sc.textContent=""; for(const k of kids) sc.appendChild(k); sc.scrollTop=y;
+        for(const [n,l,t] of spots){ if(n.scrollLeft!==l) n.scrollLeft=l; if(n.scrollTop!==t) n.scrollTop=t; }
+        if(ae&&ae!==document.body&&sc.contains(ae)&&document.activeElement!==ae){ try{ ae.focus({preventScroll:true}); }catch(x){} } }
+      else note(scM,html,()=>sc.innerHTML); }catch(e){}
+    try{ const nw=document.querySelector(".sheet-wrap");
+      if(!nw){ shNode=null; shM.timers.forEach(clearTimeout); }
+      else if(nw!==ow||nw!==shNode){ const html=nw.innerHTML, sameKey=!!ow&&nw.dataset.key===ow.dataset.key;
+        if(sameKey&&nw!==ow&&same(shM,owCur,html)){ const f=document.activeElement, s1=ow.querySelector(".sheet"); ow.classList.add("ihstill"); nw.replaceWith(ow); if(s1&&s1.scrollTop!==owY) s1.scrollTop=owY; if(f&&ow.contains(f)&&document.activeElement!==f){ try{ f.focus({preventScroll:true}); }catch(x){} } }
+        else { shM.timers.forEach(clearTimeout); shM=memo(); shNode=nw; note(shM,html,()=>nw.innerHTML);
+          if(sameKey){ nw.classList.add("ihstill"); const s1=nw.querySelector(".sheet"); if(s1&&owY) s1.scrollTop=owY; } } } }catch(e){}
+    return r; };
+  }
 }
 
 
