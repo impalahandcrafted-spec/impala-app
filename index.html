@@ -4101,7 +4101,7 @@ views.rewards=function(){
 function bonusCtl(m){ if(!LOYALTY_ON) return ""; return `<div><span>Bonus points</span><span class="num">${Math.max(0,+m.bonusPoints||0)}</span></div>
   <div class="twocol"><input class="drvin" id="bp-add-${esc(m.id)}" type="number" inputmode="numeric" step="50" placeholder="Points to add" aria-label="Points to add for ${esc(m.name||"member")}"><button class="btn outline" data-addpoints="${esc(m.id)}">Add points</button></div>`; }
 // ---- PayFast: builds a Pay Now link with the amount and order number filled in. Only the merchant ID is needed.
-const pfOn=()=>/^\d{5,12}$/.test(String(SETTINGS.payfastId||""));
+const pfOn=()=>SETTINGS.paystackCheckout==="yes"||/^\d{5,12}$/.test(String(SETTINGS.payfastId||""));
 function payfastLink(o){ return pfOn()&&["card","instanteft"].includes(o.payment)?`https://payment.payfast.io/eng/process?cmd=_paynow&receiver=${SETTINGS.payfastId}&item_name=${encodeURIComponent("Impala Handcrafted order "+o.no)}&amount=${(+o.total||0).toFixed(2)}`:""; }
 // ---- Phone install guide
 views.install=function(){
@@ -4759,7 +4759,7 @@ for(const v of ["home","shop","cart"]){ const f=views[v]; views[v]=function(){ c
 views.paymember=function(){
   const st=clubPayState(), t=TIERS[state.tier]; if(!t||!t.monthly||isBusiness()) return views.account();
   // The membership fee is paid by card only, on the payment provider's secure page.
-  const amt=feeDue(), ref=payRef(), s=SETTINGS, pf=pfOn()?`https://payment.payfast.io/eng/process?cmd=_paynow&receiver=${s.payfastId}&item_name=${encodeURIComponent(t.name+" membership "+ref)}&amount=${amt.toFixed(2)}&payment_method=cc`:"";
+  const amt=feeDue(), ref=payRef(), s=SETTINGS, pf=/^\d{5,12}$/.test(String(s.payfastId||""))?`https://payment.payfast.io/eng/process?cmd=_paynow&receiver=${s.payfastId}&item_name=${encodeURIComponent(t.name+" membership "+ref)}&amount=${amt.toFixed(2)}&payment_method=cc`:"";
   const cardLink=pf||(/^https:\/\/[^\s"<>]+$/.test(s.payCardLink||"")?s.payCardLink:"");
   const head=`<div class="stack gut">${back()}<div><h1>Your membership</h1></div>`;
   if(st==="paid") return head+`<div class="prog ok"><b>Your ${esc(t.name)} membership is active</b><span>Paid until ${payDate(MY_PAY.paidUntil)}.</span></div><button class="btn block" data-tab="shop">Go to the shop</button></div>`;
@@ -5200,7 +5200,7 @@ if(PV60) (async()=>{ try{ const d=await window.claude?.use?.("db"); if(d){ PV60=
       <span class="flabel">Pay with</span>
       ${opt("card","Card","Visa or Mastercard, credit or debit")}${opt("instanteft","Instant EFT","Pay from your bank app")}${opt("ondelivery",o.fulfil==="collect"?"Cash or card on collection":"Cash or card on delivery",o.fulfil==="collect"?"Pay when you collect":"Pay the driver")}
       ${link?`<a class="btn block s60green" id="s60go" href="${esc(link)}">Pay ${tot} now</a>`:`<button class="btn block s60green" id="s60test">Pay ${tot} now</button>`}
-      <p class="s60lock">🔒 Card details are handled by PayFast. Impala never sees or stores your card number.</p>
+      <p class="s60lock">🔒 Card details are handled by ${payBrand()}. Impala never sees or stores your card number.</p>
       ${o.payClaimed?`<p class="warn">Thanks, we've been told you've paid. We'll confirm once it reflects.</p>`:`<button class="link" data-paidclaim="${esc(o.no)}" style="align-self:center">Already paid another way? Tell us</button>`}
       <button class="link" id="close" style="align-self:center">Pay later</button></div>`; };
   const paidRows=o=>`<div class="list"><div class="item"><span>Order</span><span class="sel">${esc(o.no)}</span></div><div class="item"><span>Paid with</span><span>${esc(PAY_LABEL[o.payment]||"")}</span></div><div class="item"><span>Amount</span><span class="num">${R(+o.total||0)}</span></div><div class="item"><span>${o.fulfil==="collect"?"Collection":"Delivery"}</span><span>${esc((o.deliverOn&&!o.asap?dayLabel(o.deliverOn)+", ":"")+(o.slot||""))}</span></div></div>`;
@@ -5219,7 +5219,7 @@ if(PV60) (async()=>{ try{ const d=await window.claude?.use?.("db"); if(d){ PV60=
       ${paidRows(o)}<button class="btn block" data-track="${esc(o.no)}">Track my order</button><button class="btn outline block" data-invoice="${esc((UID||"local")+"|"+o.no)}">Download invoice</button><button class="link" id="close" style="align-self:center">Close</button></div>`
       :`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh"><div class="grab"></div>
       <div class="s60wait" aria-hidden="true"></div><h2 id="sh" style="text-align:center">Confirming your payment</h2>
-      <p class="muted" style="text-align:center">Thank you. We are confirming your payment with PayFast. This page changes by itself as soon as it is confirmed, and you can close it in the meantime.</p>
+      <p class="muted" style="text-align:center">Thank you. We are confirming your payment with ${payBrand()}. This page changes by itself as soon as it is confirmed, and you can close it in the meantime.</p>
       ${paidRows(o)}<button class="btn outline block" id="close">Close</button></div>`; }
     $("#app").appendChild(w); };
   document.addEventListener("click",e=>{ const el=e.target.closest&&e.target.closest("button,a"); if(!el) return;
@@ -6299,6 +6299,67 @@ let BARCODES={}, barcodesRef=null, SCAN=null, ownMenu=null;
       ownRef.onSnapshot(s=>{ const d=s.exists?s.data():null, items=(d&&d.items&&typeof d.items==="object")?d.items:{};
         if(ownBusy) return; ownLoaded=true; ownApply(items); try{ localStorage.setItem(OWN_LOCAL,JSON.stringify(items)); }catch(e){} ownPaint(); },()=>{}); }catch(e){} })();
   }
+}
+
+// ================= Paystack card payments: secure checkout and automatic confirmation =================
+// When "Card payments in the app" is switched on in Shop settings, "Pay now" asks our own payment function to start
+// a Paystack payment and sends the customer to Paystack's secure page. Paystack then confirms the payment to our
+// database, and the order shows as paid by itself. No secret key is in the app.
+Object.assign(DEFAULT_SETTINGS,{paystackCheckout:"no"}); SETTINGS={...DEFAULT_SETTINGS,...SETTINGS};
+const paystackOn=()=>SETTINGS.paystackCheckout==="yes";
+const payBrand=()=>paystackOn()?"Paystack":"PayFast";
+{ const cfg=()=>window.IMPALA_CONFIG||{}, REFKEY="impala-paystack-ref";
+  const fnUrl=()=>{ const u=String(cfg().supabaseUrl||"").replace(/\/+$/,""); return /^https:\/\/[^\s"<>]+$/.test(u)||/^http:\/\/(localhost|127\.0\.0\.1)[:\/]/.test(u)?u+"/functions/v1/paystack":""; };
+  const token=()=>{ try{ const s=JSON.parse(localStorage.getItem("impala-auth")||"null"); return s&&s.access_token&&(+s.expires_at||0)*1000>Date.now()+5000?s.access_token:""; }catch(e){ return ""; } };
+  const ask=body=>fetch(fnUrl(),{method:"POST",headers:{"content-type":"application/json",apikey:String(cfg().supabaseKey||""),authorization:"Bearer "+token()},body:JSON.stringify(body)});
+  const pending=v=>{ try{ if(v===undefined){ const p=JSON.parse(localStorage.getItem(REFKEY)||"null"); return p&&p.ref&&Date.now()-p.at<864e5?p:null; } if(v) localStorage.setItem(REFKEY,JSON.stringify(v)); else localStorage.removeItem(REFKEY); }catch(e){} return null; };
+  // With Paystack on, the Pay button no longer needs a PayFast link.
+  const pl0=payfastLink; payfastLink=function(o){ return paystackOn()?(["card","instanteft"].includes(o.payment)&&fnUrl()?"#paystack":""):pl0.apply(this,arguments); };
+  document.addEventListener("click",async e=>{ const a=e.target.closest&&e.target.closest("#s60go"); if(!a||!paystackOn()) return;
+    e.preventDefault(); if(a.dataset.busy) return; a.dataset.busy="1"; const label=a.textContent; a.textContent="Opening Paystack…";
+    const fail=m=>{ delete a.dataset.busy; a.textContent=label; toast(m||"Couldn't open the payment page. Please try again."); };
+    try{ if(!token()) return fail("One moment, then tap Pay again.");
+      const r=await ask({no:state.payOrder,email:(state.member&&state.member.email)||""}), j=await r.json().catch(()=>({}));
+      if(!r.ok) return fail(j&&j.message);
+      if(!/^https:\/\/checkout\.paystack\.com\/[A-Za-z0-9_-]+$/.test(j.url||"")) return fail();
+      pending({ref:String(j.reference||""),no:state.payOrder,at:Date.now()});
+      let framed=false; try{ framed=window.top!==window.self; }catch(x){ framed=true; }
+      if(framed){ window.open(j.url,"_blank","noopener"); delete a.dataset.busy; a.textContent=label; } else location.href=j.url;
+    }catch(x){ fail("Couldn't open the payment page. Check your connection and try again."); }
+  },true);
+  // Back from Paystack (or the app reopened later): ask our payment function to check the payment.
+  const check=n=>{ const p=pending(); if(!p||!paystackOn()||!fnUrl()) return;
+    const again=()=>{ if(n<12) setTimeout(()=>check(n+1),n<4?2500:8000); };
+    if(!token()) return again();
+    ask({action:"confirm",reference:p.ref}).then(r=>r.ok?r.json():null).then(j=>{ const s=j&&j.status;
+      if(s==="success"||s==="failed"||s==="reversed") return pending(null);
+      again(); }).catch(again); };
+  setTimeout(()=>check(0),1500);
+  document.addEventListener("visibilitychange",()=>{ if(!document.hidden) check(8); });
+  // Staff: the switch in Shop settings.
+  const xf0=extraSettingsFields; extraSettingsFields=function(){ const h=xf0.apply(this,arguments), s=SETTINGS, mark='<h3 class="fh">PayFast</h3>';
+    const add=`<h3 class="fh">Paystack card payments</h3>
+    <label for="st-paystackCheckout">Card payments in the app</label><select id="st-paystackCheckout"><option value="no" ${s.paystackCheckout!=="yes"?"selected":""}>Off</option><option value="yes" ${s.paystackCheckout==="yes"?"selected":""}>On: pay on Paystack, orders mark themselves paid</option></select>
+    <p class="muted" style="font-size:12.5px">Switch this on only after the Paystack secret key is saved in the database secrets. Never enter a Paystack key here.</p>`;
+    const i=h.indexOf(mark); return i<0?add+h:h.slice(0,i)+add+h.slice(i); };
+  const xr0=extraSettingsRead; extraSettingsRead=function(){ const o=xr0.apply(this,arguments), el=$("#st-paystackCheckout"); if(el) o.paystackCheckout=el.value==="yes"?"yes":"no"; return o; };
+}
+
+// ---- The customer app shows nothing about staff or the owner. Staff open the back office from its own address (staff.html). ----
+// accNoStaff: no Staff login on the Account page · the staff area can never open here · old #staff and #driver links go to the back office ·
+// "Drivers wanted" stays, as the owner chose on 21 Dec 2026.
+if(!window.IMPALA_BACKOFFICE){
+  const toBackOffice=()=>{ const h=(location.hash||"").toLowerCase(); if(h==="#staff"||h==="#driver"){ try{ location.replace("staff.html"); }catch(e){} return true; } return false; };
+  toBackOffice(); window.addEventListener("hashchange",toBackOffice);
+  const accNoStaff=views.account; views.account=function(){ const h=accNoStaff.apply(this,arguments); if(!h.includes('id="staffLogin"')) return h;
+    const t=document.createElement("template"); t.innerHTML=h;
+    t.content.querySelectorAll("#staffLogin").forEach(b=>{ const box=b.parentNode; b.remove(); if(box&&box.nodeType===1&&!box.children.length&&(box.classList.contains("menu")||box.classList.contains("gut"))) box.remove(); });
+    return t.innerHTML; };
+  const renderNoStaff=render; render=function(keep){
+    if(STAFF){ STAFF=false; try{ sessionStorage.removeItem("ih-staff"); }catch(e){} }
+    WANT_DRIVER=false; if(state.sheet==="stafflogin"||state.sheet==="staffonly") state.sheet=null;
+    renderNoStaff(keep);
+  };
 }
 
 render();
