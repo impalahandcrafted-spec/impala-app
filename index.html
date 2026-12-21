@@ -1695,7 +1695,7 @@ const views={
         ${isVisitor()?"":menuItem("orders","My orders",`${myOrders().length}`)}
         ${isBusiness()||!BOXES_ON?"":menuItem("boxes","Subscription boxes",mySubs().length?`${mySubs().length} active`:"")}
         ${LOYALTY_ON&&TIERS[state.tier]?menuItem("rewards","Points & referrals",loyaltyOn()?`${pointsBalance()} points`:""):""}
-        ${menuItem("install","Add to your phone","")}
+        ${menuItem("install","Download our app","")}
         ${isBusiness()?"":menuItem("drive","Drive for Impala Handcrafted",myDriver()?(myDriver().status==="approved"?"Approved":myDriver().status==="declined"?"":"Applied"):"")}
         <button class="menuitem" data-cat-go="saved"><span>My Loves</span><em>${state.favs.length}</em></button>
         ${menuItem("recipes","Smoothie recipes","")}
@@ -4107,7 +4107,7 @@ function payfastLink(o){ return pfOn()&&["card","instanteft"].includes(o.payment
 views.install=function(){
   const link=SETTINGS.appLink||"";
   return `<div class="stack gut">${back()}
-    <div><h1>Add to your phone</h1><p class="muted">Put Impala Handcrafted on your home screen so it opens with one tap, like an app.</p></div>
+    <div><h1>Download our app</h1><p class="muted">Put Impala Handcrafted on your home screen so it opens with one tap, like an app.</p></div>
     ${link?`<div class="pickup"><b>App link</b><span class="sel" style="overflow-wrap:anywhere">${esc(link)}</span></div><button class="btn outline block" data-copy="${esc(link)}">Copy link</button>`:""}
     <div class="pickup"><b>iPhone</b><span>1. Open this app in Safari.</span><span>2. Tap the Share button (the square with an arrow).</span><span>3. Tap "Add to Home Screen", then "Add".</span></div>
     <div class="pickup"><b>Android</b><span>1. Open this app in Chrome.</span><span>2. Tap the three dots at the top right.</span><span>3. Tap "Add to Home screen", then "Add".</span></div>
@@ -5707,7 +5707,7 @@ if(PV60){
       const mem=q('[data-tab="plans"]')||q('.menuitem[data-view="myaccount"]'); tile(mem,IC.member,mem?txt(mem,"span"):"",mem?txt(mem,"em"):"");
       tile(help,IC.help,"Help","Contact us");
       const foot=document.createElement("div"); foot.className="s60foot";
-      for(const [s,label] of [['.menuitem[data-view="recipes"]',"Smoothie recipes"],['.menuitem[data-view="install"]',"Add to your phone"],['.menuitem[data-view="drive"]',"Drive for us"]]){ const el=q(s); if(!el) continue;
+      for(const [s,label] of [['.menuitem[data-view="recipes"]',"Smoothie recipes"],['.menuitem[data-view="install"]',"Download our app"],['.menuitem[data-view="drive"]',"Drive for us"]]){ const el=q(s); if(!el) continue;
         const b=document.createElement("button"); b.className="link"; b.dataset.view=el.dataset.view; const note=txt(el,"em"); b.textContent=label+(note?` (${note})`:""); foot.appendChild(b); el.remove(); }
       menu.before(tiles); if(!menu.children.length) menu.remove();
       const after=root.querySelector(".stack>.note")||menu; if(foot.children.length) (menu.isConnected||menu.parentNode?menu:tiles).after(foot);
@@ -6382,6 +6382,257 @@ var goldCapNote=function(){ try{ if(tierKey()!=="basic") return ""; }catch(e){ r
   if(left<=0) return '<p class="shopnote ok">You have used your '+cap+' of Gold shopping for this month. Until '+when+' you pay Impala Club prices ('+c+'% off).</p>';
   if(cart>left+0.004) return '<p class="shopnote ok">You have '+R(left)+' of your '+cap+' Gold shopping left this month. That part of your cart gets '+g+'% off and the rest gets '+c+'% off.</p>';
   return '<p class="shopnote ok">Your '+g+'% Gold discount is already included in the prices below. You have '+R(left)+' of your '+cap+' Gold shopping left this month.</p>'; };
+
+// ---- Account page for a visitor, Look 1 "Simple welcome" (owner chose it on 21 Dec 2026). accLook1 ----
+if(!window.IMPALA_BACKOFFICE){
+  const st=document.createElement("style"); st.textContent=`
+.l1card{background:#f2f2f2; border-radius:24px; padding:26px 20px; display:flex; flex-direction:column; align-items:center; text-align:center; gap:12px; color:#000}
+.l1card .l1av{width:68px; height:68px; border-radius:50%; background:var(--black,#000); color:#fff; display:grid; place-items:center}
+.l1card .l1av svg{width:34px; height:34px}
+.l1card h2{margin:0; font-size:19px; font-weight:800; text-transform:none; letter-spacing:0}
+.l1card p{margin:0; color:#555; font-size:15px; line-height:1.35; max-width:34ch}
+.l1card .l1go{align-self:stretch; background:var(--black,#000); color:#fff; border:0; border-radius:999px; padding:15px; font-size:15.5px; font-weight:800; cursor:pointer}
+.l1card .l1alt{font-size:14.5px; color:#000}
+.l1card .l1alt button{font:inherit; font-weight:800; text-decoration:underline; background:none; border:0; padding:6px 2px; color:#000; cursor:pointer}
+.l1on h1+p.muted, .l1on>#memLogin{display:none}`; document.head.appendChild(st);
+  const look1=()=>{ let v=false; try{ v=isVisitor(); }catch(e){}
+    document.querySelectorAll('#app [data-impala-card="guest"]:not([data-l1])').forEach(c=>{ if(!v) return;
+      c.setAttribute("data-l1","1"); c.removeAttribute("style"); c.className="l1card";
+      c.innerHTML='<span class="l1av" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></span>'
+        +'<h2>Welcome to Impala</h2><p>Create a login to keep your orders and membership safe on any phone or computer.</p>'
+        +'<button type="button" class="l1go" data-impala-act="signup">Create login</button>'
+        +'<div class="l1alt">Already have a login? <button type="button" data-impala-act="signin">Sign in</button></div>';
+      if(c.parentElement) c.parentElement.classList.add("l1on"); }); };
+  const appEl=document.getElementById("app"); if(appEl) new MutationObserver(look1).observe(appEl,{childList:true,subtree:true});
+}
+
+// ================= Pre-launch essentials (preview, 21 Dec 2026). ihPreLaunch =================
+// 1. Delivery area check before shopping   2. Fuller legal pages (delivery terms, returns and refunds, POPIA privacy notice)
+// 3. Sold-out items: the packer follows the customer's "swap or refund" choice and the customer sees what happened
+// 4. Order messages (confirmed, packed, on its way, delivered) by WhatsApp, SMS or email, sent by staff with one tap.
+{ const PRE=window.IHPRE={};
+  const BO=!!window.IMPALA_BACKOFFICE;
+  const st=document.createElement("style"); st.textContent=`
+.preov{position:fixed; inset:0; z-index:90; background:rgba(0,0,0,.5); display:flex; align-items:flex-end; justify-content:center}
+.preov .prebox{background:#fff; color:#000; width:100%; max-width:520px; max-height:92vh; overflow:auto; border-radius:26px 26px 0 0; padding:22px 18px 24px; display:flex; flex-direction:column; gap:12px}
+@media(min-width:700px){ .preov{align-items:center} .preov .prebox{border-radius:26px} }
+.prebox h2{margin:0; font-size:22px} .prebox p{margin:0; line-height:1.4}
+.prebox .preres{border-radius:16px; padding:14px; background:#f2f2f2; font-size:15px; line-height:1.4}
+.prebox .preres.yes{background:#e8f6ec} .prebox .preres.no{background:#fdecec}
+.prebox .preskip{background:none; border:0; font:inherit; text-decoration:underline; color:#555; padding:8px; cursor:pointer; align-self:center}
+.prearea{margin:0 16px; padding:12px 14px; border-radius:14px; background:#fdecec; color:#000; font-size:14.5px; line-height:1.35}
+.prearea button{font:inherit; font-weight:800; text-decoration:underline; background:none; border:0; padding:0; color:#000; cursor:pointer}
+.prechips{display:flex; gap:8px; flex-wrap:wrap}
+.prechips button{font:inherit; font-size:14px; font-weight:700; border:2px solid #000; background:#fff; color:#000; border-radius:999px; padding:9px 14px; cursor:pointer}
+.prechips button[aria-pressed="true"]{background:#000; color:#fff}
+.prelegal h3{margin:14px 0 4px; font-size:16px} .prelegal p, .prelegal li{line-height:1.45} .prelegal ul{margin:4px 0; padding-left:20px}
+.presold{border-radius:14px; background:#fff6e0; padding:12px 14px; font-size:14.5px; line-height:1.4; margin:8px 0}
+.presold b{display:block} .presold .num{font-weight:800}
+.premsg{border-radius:14px; background:#f2f2f2; padding:12px 14px; margin:8px 0; display:flex; flex-direction:column; gap:8px; font-size:14.5px}
+.premsg .prerow{display:flex; gap:8px; flex-wrap:wrap}
+.premsg .prerow a{flex:1; min-width:92px; text-align:center; text-decoration:none; font-weight:800; font-size:14px; border-radius:999px; padding:11px 8px; border:2px solid #000; color:#000; background:#fff}
+.premsg .prerow a.pref{background:#000; color:#fff}
+.premsg small{color:#555}
+.preitem{display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #e6e6e6; font-size:15px}
+.preitem button{font:inherit; font-weight:800; font-size:13.5px; border:2px solid #000; background:#fff; color:#000; border-radius:999px; padding:8px 12px; cursor:pointer; white-space:nowrap}
+.prebox .btn{width:100%; box-sizing:border-box; text-align:center}
+.prebox input{width:100%; box-sizing:border-box; font:inherit; font-size:16px; padding:14px 16px; border-radius:14px; border:1.5px solid #ddd; background:#f2f2f2; color:#000}
+.prebox .flabel{margin-bottom:-6px}`; document.head.appendChild(st);
+  const r2x=n=>Math.round(n*100)/100;
+  const first=o=>String((o.customer||{}).name||"").trim().split(" ")[0]||"there";
+  const overlay=(html,onClose)=>{ document.querySelector(".preov")?.remove(); const o=document.createElement("div"); o.className="preov"; o.innerHTML=`<div class="prebox" role="dialog" aria-modal="true">${html}</div>`;
+    o.addEventListener("click",e=>{ if(e.target===o){ o.remove(); onClose&&onClose(); } }); document.body.appendChild(o); return o; };
+  const closeOv=()=>document.querySelector(".preov")?.remove();
+
+  // ---------- 1. Delivery area check, before shopping ----------
+  if(!BO){
+    { const s0=store.get()||{}; state.areaAsked=!!s0.areaAsked; const sv=save; save=function(){ sv(); const v=store.get()||{}; v.areaAsked=!!state.areaAsked; store.set(v); }; }
+    const areaAnswer=name=>{ const s=suburbOf(name), typed=String(name||"").trim();
+      if(!typed) return {k:"",h:`We deliver within ${maxKm()} km of our store in Industria North, Johannesburg.`};
+      if(!s) return {k:"",h:`We don't have <b>${esc(typed)}</b> on our list yet. Pick the closest suburb from the list, or WhatsApp us and we'll check for you.`};
+      const km=suburbKm(s[0]), fee=r2x(Math.max(km*5,+SETTINGS.minFee||0));
+      if(km>maxKm()) return {k:"no",name:s[0],h:`<b>Sorry, we don't deliver to ${esc(s[0])} yet.</b><br>It is about ${km} km from us and we deliver within ${maxKm()} km. You can still shop and collect from our store for free.`};
+      return {k:"yes",name:s[0],h:`<b>Yes, we deliver to ${esc(s[0])}.</b><br>About ${km} km from us. Delivery from ${R(fee)}${quickOn()&&km<=quickKm()?`, in about ${quickMins()} minutes`:`, in a 2-hour slot you choose`}. Minimum order ${R(+SETTINGS.minOrder||0)}.`}; };
+    PRE.areaAnswer=areaAnswer;
+    PRE.askArea=function(){ const ov=overlay(`<h2>Do we deliver to you?</h2><p>Tell us your suburb and we'll check before you start shopping.</p>
+        <label for="preSub" class="flabel">Your suburb</label><input id="preSub" list="preSubList" autocomplete="off" placeholder="Start typing your suburb" value="${esc(state.suburb||"")}">
+        <datalist id="preSubList">${SUBURBS.map(s=>`<option value="${esc(s[0])}"></option>`).join("")}</datalist>
+        <div class="preres" id="preRes"></div><div id="preBtns" style="display:flex;flex-direction:column;gap:10px"></div>
+        <button class="preskip" type="button" data-prearea="skip">Not now, just let me look around</button>`,()=>{ state.areaAsked=true; save(); });
+      const inp=ov.querySelector("#preSub"), res=ov.querySelector("#preRes"), btns=ov.querySelector("#preBtns");
+      const show=()=>{ const a=areaAnswer(inp.value); res.className="preres"+(a.k?" "+a.k:""); res.innerHTML=a.h;
+        btns.innerHTML=a.k==="yes"?`<button class="btn block" type="button" data-prearea="yes">Start shopping</button>`
+          :a.k==="no"?`<button class="btn block" type="button" data-prearea="collect">Shop and collect instead</button>${waNumber(SETTINGS.whatsapp)?`<a class="btn outline block" target="_blank" rel="noopener" href="${waHref(SETTINGS.whatsapp,`Hi, do you deliver to ${a.name}?`)}">Ask us on WhatsApp</a>`:""}`:""; };
+      inp.addEventListener("input",show); show();
+      ov.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-prearea]"); if(!b) return; const a=areaAnswer(inp.value), act=b.dataset.prearea;
+        state.areaAsked=true;
+        if(act!=="skip"&&a.name){ state.suburb=a.name; state.km=suburbKm(a.name); state.fulfil=act==="collect"?"collect":"delivery"; }
+        save(); closeOv(); render(true);
+        if(act==="yes") toast(`We deliver to ${a.name}`); if(act==="collect") toast("Set to collection. No delivery fee."); }); };
+    // Ask once, the first time a personal customer opens the shop without a suburb.
+    const maybeAsk=()=>{ try{ if(state.areaAsked||state.suburb||isBusiness()||STAFF||state.sheet||document.querySelector(".preov,[data-impala-auth]")) return;
+        if(!["home","shop"].includes(state.tab)||state.view) return; PRE.askArea(); }catch(e){} };
+    setTimeout(maybeAsk,900);
+    // Header bar: say so plainly when the chosen suburb is outside the area, on every shopping page.
+    const wb0=whereBar; whereBar=function(){ let h=wb0.apply(this,arguments); try{ if(isBusiness()) return h;
+        if(state.suburb&&state.fulfil==="delivery"&&kmVal()>maxKm()) h+=`<p class="prearea"><b>We don't deliver to ${esc(state.suburb)} yet.</b> You can still order and collect from our store. <button type="button" data-prearea-open="1">Change suburb</button></p>`;
+        else if(state.suburb&&state.fulfil==="delivery"&&!state.addr.trim()) h=h.replace("Add your delivery address",`${esc(state.suburb)} · we deliver here`);
+      }catch(e){} return h; };
+    document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-prearea-open]"); if(b){ e.stopPropagation(); PRE.askArea(); } },true);
+  }
+
+  // ---------- 2. Legal pages: terms, delivery terms, returns and refunds, POPIA privacy notice ----------
+  { const LT=[["terms","Terms"],["delivery","Delivery"],["returns","Returns & refunds"],["privacy","Privacy (POPIA)"]];
+    const v=x=>x?esc(x):`<span class="tbd">to be added</span>`;
+    const docs={
+      delivery:()=>{ const s=SETTINGS; return `<section class="prelegal"><h2>Delivery terms</h2>
+        <h3>Where we deliver</h3><p>We deliver within ${esc(String(maxKm()))} km of our store at ${PICKUP}. The app checks your suburb before you shop and tells you if you are outside our area. If you are, you can still order and collect from the store for free.</p>
+        <h3>When we deliver</h3><p>We deliver ${esc(s.deliveryDays||"on weekdays")}. ${quickOn()?`Within ${quickKm()} km of the store we offer quick delivery in about ${quickMins()} minutes while we are open. Further out, you choose a 2-hour slot. `:"You choose a 2-hour slot at checkout. "}Orders placed before ${esc(s.cutoff||"12:00")} on a trading day can be delivered the same day. Delivery times are our best estimate. Traffic, weather and load-shedding can cause delays, and we will let you know if we are running late.</p>
+        <h3>What it costs</h3><p>Delivery is R5 per km from our store, with a minimum delivery fee of ${R(+s.minFee||0)}. The minimum order for delivery is ${R(+s.minOrder||0)}. The delivery fee is shown before you pay. Collection is free.</p>
+        <h3>Receiving your order</h3><p>Our products are frozen, so someone must be at the address to receive the order. We can't leave frozen food unattended. Please check your order when it arrives. The driver will ask for the name of the person who receives it.</p>
+        <h3>If nobody is home</h3><p>The driver will phone or WhatsApp you and wait up to 10 minutes. If we still can't hand over the order, we take it back to the store to keep it frozen. You can collect it, or we can deliver again for a second delivery fee.</p>
+        <h3>If we can't deliver</h3><p>If we can't deliver on the agreed day we will contact you to arrange a new time, or you can cancel that order for a full refund. In any case, if we have not delivered within 30 days of your order you may cancel it and we will refund you in full, as the Electronic Communications and Transactions Act requires.</p>
+        <h3>Keeping it cold</h3><p>Orders travel in insulated or cooled packaging. Put frozen products in your freezer (-18°C or colder) as soon as they arrive.</p>
+        <h3>Order updates</h3><p>We send you a message when your order is confirmed, packed, on its way and delivered, by WhatsApp, SMS or email, as you choose on your Account page.</p></section>`; },
+      returns:()=>`<section class="prelegal"><h2>Returns and refunds</h2>
+        <h3>Frozen and fresh food</h3><p>For food safety we can't take back frozen or perishable food once it has been delivered or collected, unless something is wrong with it. This is why the 7-day cooling-off period for online purchases does not apply to these products (section 42 of the Electronic Communications and Transactions Act).</p>
+        <h3>If something is wrong</h3><p>If an item arrives damaged, thawed, spoiled, past its date, incorrect or missing, tell us within 24 hours of delivery or collection, with your order number and a photo. WhatsApp or email us, or use the "WhatsApp us" button on your order. You choose: we replace the item, or we refund you for it. We may ask to collect the item, at our cost.</p>
+        <p>Your rights under the Consumer Protection Act stay in place. Goods that are defective or unsafe can be returned within 6 months for a repair, replacement or refund, where the Act applies.</p>
+        <h3>Pantry items that are not perishable</h3><p>Unopened, non-perishable items in their original packaging can be returned within 7 days of delivery for a refund of the item price. You pay the cost of returning them unless the item was faulty or incorrect.</p>
+        <h3>Sold-out items: swap or refund</h3><p>In your cart you choose, for each item, what we should do if it is sold out when we pack: swap it for a similar item, leave it out and refund you, or WhatsApp you first. If we swap, you never pay more than the price of the item you ordered. If the swap costs less, we refund the difference. If you are not happy with a swap, tell the driver or tell us within 24 hours and we will refund it.</p>
+        <h3>Cancelling an order</h3><p>You can cancel for a full refund any time before we start packing. Once an order is packed or on its way, contact us and we will help where we can.</p>
+        <h3>How refunds are paid</h3><p>Refunds go back to the payment method you used: to your card through our payment provider, or by EFT for cash and EFT payments. We process refunds within 2 working days of agreeing them. Your bank may take up to 7 to 10 working days to show the money. If you paid on delivery and an item was left out, we simply take it off the amount you pay.</p>
+        <h3>Membership fee</h3><p>You can cancel Impala Gold at any time and it stops at the end of the month you have paid for. Fees for a month that has already started are not refunded, unless the law requires it.</p>
+        <h3>Complaints</h3><p>If we can't sort out a problem together, you may contact the Consumer Goods and Services Ombud (www.cgso.org.za) or the National Consumer Commission.</p></section>`,
+      privacy:()=>{ const s=SETTINGS; return `<section class="prelegal"><h2>Privacy notice (POPIA)</h2>
+        <p>This notice explains how we handle your personal information under the Protection of Personal Information Act 4 of 2013 (POPIA).</p>
+        <h3>Who we are</h3><p>${s.legalName?esc(s.legalName)+", trading as Impala Handcrafted":"Impala Handcrafted"} is the responsible party. Address: ${PICKUP}. Email: ${v(s.email)}. Phone: ${v(s.phone)}. For any privacy question, contact our Information Officer at the same email address.</p>
+        <h3>What we collect</h3><ul><li>Your name, email address, mobile number and login.</li><li>Your delivery address and suburb.</li><li>Your orders, membership plan, points and messages to us.</li><li>For business accounts: registration, VAT and contact details and the documents you upload.</li><li>For driver applicants: the details and documents in the application.</li><li>Basic technical information your phone or browser sends, such as the type of device.</li></ul>
+        <p>We do not see or store your card number. Card payments happen on our payment provider's secure page.</p>
+        <h3>Why we use it</h3><ul><li>To open and run your account and membership.</li><li>To take, pack, deliver and invoice your orders, and to send you order updates.</li><li>To handle returns, refunds, questions and complaints.</li><li>To keep records the law requires, such as tax records.</li><li>To send you specials, only if you asked for them. You can stop these at any time.</li></ul>
+        <p>You give us this information yourself. It is needed to place an order. Without it we can't deliver to you or contact you about your order.</p>
+        <h3>Who we share it with</h3><p>Only with people who need it to serve you: our staff and drivers, our payment provider (Paystack), the companies that host the app and its database, the services that send our order messages (WhatsApp, SMS and email), and delivery partners when we use them. We do not sell your information.</p>
+        <h3>Information stored outside South Africa</h3><p>Some of these service providers keep information on servers outside South Africa. We use providers that protect information to a standard similar to POPIA.</p>
+        <h3>How long we keep it</h3><p>For as long as you have an account, and after that only as long as the law requires (tax records are kept for 5 years). Then we delete it or remove your name from it.</p>
+        <h3>How we protect it</h3><p>Access is limited to staff who need it, staff logins are protected, and information is encrypted when it travels between your phone and our systems. If your information is ever compromised we will tell you and the Information Regulator, as POPIA requires.</p>
+        <h3>Your rights</h3><p>You may ask us what information we hold about you, ask us to correct or delete it, object to how we use it, withdraw your consent, and stop marketing messages. Email us at ${v(s.email)} and we will answer within a reasonable time.</p>
+        <h3>Complaints</h3><p>Please talk to us first. You may also complain to the Information Regulator: POPIAComplaints@inforegulator.org.za, or www.inforegulator.org.za.</p>
+        <h3>Children</h3><p>The app is for adults. We do not knowingly collect information from children under 18 without a parent or guardian's consent.</p>
+        <h3>Changes</h3><p>We will post any change to this notice in the app. Last updated: ${new Date().toLocaleDateString("en-ZA",{month:"long",year:"numeric"})}.</p></section>`; } };
+    const lg0=views.legal; views.legal=function(){ const h=lg0.apply(this,arguments); try{
+        const tab=LT.some(t=>t[0]===state.legalTab)?state.legalTab:"terms";
+        const i=h.indexOf("<section>"), j=h.lastIndexOf("</section>"); if(i<0||j<0) return h;
+        const head=h.slice(0,i), tail=h.slice(j+10), secs=h.slice(i,j+10).split(/(?=<section>)/);
+        const keep=secs.filter(x=>!/<h2>(Returns and refunds|Privacy policy \(POPIA\))<\/h2>/.test(x)).join("");
+        const chips=`<div class="prechips" role="group" aria-label="Choose a page">${LT.map(([k,l])=>`<button type="button" data-prelegal="${k}" aria-pressed="${tab===k}">${l}</button>`).join("")}</div>`;
+        return head+chips+(tab==="terms"?keep:docs[tab]())+tail; }catch(e){ return h; } };
+    PRE.legalDocs=docs;
+    document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-prelegal]"); if(!b) return; state.legalTab=b.dataset.prelegal; render(true); window.scrollTo(0,0); });
+  }
+
+  // ---------- 3. Sold-out items: follow the customer's swap or refund choice ----------
+  const itemName=x=>`${x.name} ${x.label||""}`.trim();
+  const lineRefund=(o,x)=>{ const sum=(o.items||[]).reduce((a,y)=>a+(+y.line||0),0), off=sum>0?Math.min(1,((+o.discount||0)+(+o.earlyPay||0))/sum):0; return r2x((+x.line||0)*(1-off)); };
+  const choiceFor=(o,x)=>{ const s=(Array.isArray(o.swaps)?o.swaps:[]).find(y=>y.item===itemName(x)); return s?s.choice:o.subs?subsLabel(o.subs):"Let Impala choose a swap"; };
+  const shortsOf=o=>Array.isArray(o.shorts)?o.shorts:[];
+  const refundDue=o=>r2x(shortsOf(o).filter(s=>s.action==="refund").reduce((a,s)=>a+(+s.amount||0),0));
+  const shortLine=s=>s.action==="swap"?`${s.item}: swapped for ${s.swapFor}`:`${s.item}: left out, ${R(+s.amount||0)} ${s.refunded?"refunded":"to be refunded"}`;
+  PRE.soldBox=function(o,staff){ const sh=shortsOf(o); if(!sh.length) return ""; const due=refundDue(o), open=sh.some(s=>s.action==="refund"&&!s.refunded), ref=`${o.uid||""}|${o.no}`;
+    return `<div class="presold"><b>Sold out when we packed</b>${sh.map(s=>`<span>${esc(shortLine(s))}</span><br>`).join("")}
+      ${due>0?(o.paid?`<span class="num">${open?(staff?"Refund due to customer":"Refund on its way to you"):"Refunded"}: ${R(due)}</span>`:`<span class="num">${staff?"Collect":"New amount to pay"}: ${R(Math.max(0,r2x((+o.total||0)-due)))} (${R(due)} taken off)</span>`):""}
+      ${staff&&due>0&&o.paid&&open?`<br><button class="btn outline" type="button" data-prerefunded="${esc(ref)}" style="margin-top:8px">Mark refund paid</button>`:""}</div>`; };
+  const staffPatch=async(uid,no,fn,msg)=>{ try{ const doc=ALL_ORDERS.find(x=>x.id===uid); if(!ordersCol||!doc) return false;
+      const list=doc.list.map(o=>o.no===no?{...o,...fn(o)}:o); await ordersCol.doc(uid).update({list}); doc.list=list; if(msg) toast(msg); render(true); return true; }catch(e){ toast("Couldn't save. Try again."); return false; } };
+  const findO=(uid,no)=>ALL_ORDER_LIST().find(o=>o.uid===uid&&o.no===no)||null;
+  PRE.soldSheet=function(ref,pick){ const [uid,no]=ref.split("|"), o=findO(uid,no); if(!o) return; const c=o.customer||{};
+    if(pick==null){ overlay(`<h2>Which item is sold out?</h2><p class="muted">Order ${esc(o.no)} · ${esc(c.name||"Customer")}</p>
+        <div>${(o.items||[]).map((x,i)=>{ const s=shortsOf(o).find(y=>y.item===itemName(x)); return `<div class="preitem"><span><b>${x.qty} ×</b> ${esc(itemName(x))}${s?`<br><small>${esc(shortLine(s).split(": ")[1])}</small>`:""}</span>
+          ${s?`<button type="button" data-preundo="${esc(ref)}|${i}">Undo</button>`:`<button type="button" data-presold="${esc(ref)}|${i}">Sold out</button>`}</div>`; }).join("")}</div>
+        <button class="btn block" type="button" data-preclose="1">Done</button>`); return; }
+    const x=(o.items||[])[pick]; if(!x) return; const ch=choiceFor(o,x), amt=lineRefund(o,x), m=/^Swap for (.+)$/.exec(ch), wantsRefund=/refund/i.test(ch), wantsAsk=/WhatsApp|Call/i.test(ch);
+    const key=`${esc(ref)}|${pick}`;
+    overlay(`<h2>${esc(itemName(x))} is sold out</h2>
+      <div class="preres ${wantsRefund?"no":"yes"}"><small>The customer chose</small><br><b>${esc(ch)}</b></div>
+      ${m?`<button class="btn block" type="button" data-predo="${key}|swap" data-for="${esc(m[1])}">Swapped for ${esc(m[1])}</button>`:""}
+      <label class="flabel" for="preFor">${m?"Or swapped for something else":"Swapped for"}</label><input id="preFor" placeholder="e.g. Strawberries 350g">
+      <button class="btn ${!m&&!wantsRefund&&!wantsAsk?"":"outline "}block" type="button" data-predo="${key}|swapother">Save this swap</button>
+      <button class="btn ${wantsRefund?"":"outline "}block" type="button" data-predo="${key}|refund">Left out, refund ${R(amt)}</button>
+      ${c.phone?`<a class="btn ${wantsAsk?"":"outline "}block wa" target="_blank" rel="noopener" href="${waHref(c.phone,`Hi ${first(o)}, this is Impala Handcrafted. Sorry, ${itemName(x)} is sold out for your order ${o.no}. Would you like us to swap it for something similar, or leave it out and refund ${R(amt)}?`)}">WhatsApp the customer first</a>`:""}
+      <button class="preskip" type="button" data-preback="${esc(ref)}">Back to the items</button>`); };
+  document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-presoldopen],[data-presold],[data-preundo],[data-predo],[data-preback],[data-preclose],[data-prerefunded]"); if(!b) return; const d=b.dataset;
+    if(d.preclose) return closeOv();
+    if(d.presoldopen) return PRE.soldSheet(d.presoldopen);
+    if(d.preback) return PRE.soldSheet(d.preback);
+    if(d.prerefunded){ const [uid,no]=d.prerefunded.split("|"); return staffPatch(uid,no,o=>({shorts:shortsOf(o).map(s=>s.action==="refund"?{...s,refunded:true,refundedAt:new Date().toISOString()}:s)}),"Refund marked as paid"); }
+    const parts=(d.presold||d.preundo||d.predo).split("|"), uid=parts[0], no=parts[1], i=+parts[2], ref=`${uid}|${no}`, o=findO(uid,no), x=o&&(o.items||[])[i]; if(!x) return;
+    if(d.presold) return PRE.soldSheet(ref,i);
+    if(d.preundo) return staffPatch(uid,no,o=>({shorts:shortsOf(o).filter(s=>s.item!==itemName(x))})).then(()=>PRE.soldSheet(ref));
+    const act=parts[3], base={item:itemName(x),qty:x.qty,at:new Date().toISOString(),by:(typeof staffName==="function"&&staffName())||"Staff"};
+    let rec; if(act==="refund") rec={...base,action:"refund",amount:lineRefund(o,x)};
+    else { const f=act==="swap"?d.for:(document.querySelector("#preFor")?.value||"").trim(); if(!f) return toast("Type what you swapped it for"); rec={...base,action:"swap",swapFor:f}; }
+    staffPatch(uid,no,o=>({shorts:[...shortsOf(o).filter(s=>s.item!==rec.item),rec]}),rec.action==="swap"?"Swap saved":"Refund noted").then(()=>PRE.soldSheet(ref)); });
+
+  // ---------- 4. Order messages: confirmed, packed, on its way, delivered ----------
+  const STAGE={received:"confirmed",packed:"packed",out:"out",done:"done"};
+  const STAGE_NAME={confirmed:"Order confirmed",packed:"Packed",out:"On its way",done:"Delivered"};
+  const CH={wa:"WhatsApp",sms:"SMS",email:"Email"};
+  const hm=iso=>{ try{ return new Date(iso).toLocaleTimeString("en-ZA",{hour:"2-digit",minute:"2-digit"}); }catch(e){ return ""; } };
+  // One place for the wording, so WhatsApp, SMS and email always say the same thing.
+  PRE.msg=function(o,stage,ch){ const n=first(o), coll=o.fulfil==="collect", link=SETTINGS.appLink?String(SETTINGS.appLink):"", sh=shortsOf(o), due=refundDue(o);
+    const when=o.deliverOn?`${dayLabel(o.deliverOn)}${o.slot?`, ${o.slot}`:""}`:"", doneAt=[...(o.statusLog||[])].reverse().find(x=>x.status==="done");
+    const sold=sh.length?` ${sh.length===1?"One item was":`${sh.length} items were`} sold out: ${sh.map(s=>s.action==="swap"?`${s.item} (swapped for ${s.swapFor})`:`${s.item} (left out)`).join("; ")}.${due>0?(o.paid?` We are refunding ${R(due)}.`:` We have taken ${R(due)} off, so the amount to pay is ${R(Math.max(0,r2x((+o.total||0)-due)))}.`):""}`:"";
+    const L={ confirmed:{ t:"Order confirmed", long:`Hi ${n}, thank you for your order ${o.no} (${R(+o.total||0)}). We have it and will start packing.${when?` ${coll?"Collection":"Delivery"}: ${when}.`:""}${coll?` Collect from ${PICKUP}.`:""}${link?` Follow your order here: ${link}`:""}`,
+        short:`Impala Handcrafted: order ${o.no} confirmed, ${R(+o.total||0)}.${when?` ${coll?"Collect":"Delivery"} ${when}.`:""}` },
+      packed:{ t:coll?"Your order is packed":"Your order is packed", long:`Hi ${n}, your order ${o.no} is packed${coll?" and we will tell you as soon as it is ready to collect":" and waiting for the driver"}.${sold}`,
+        short:`Impala Handcrafted: order ${o.no} is packed.${sh.length?` ${sh.length} item${sh.length>1?"s":""} sold out${due>0?`, ${R(due)} ${o.paid?"refund":"taken off"}`:", swapped"}. See the app.`:""}` },
+      out:coll?{ t:"Ready to collect", long:`Hi ${n}, your order ${o.no} is ready to collect at ${PICKUP}. Please bring your order number.${!o.paid?` Amount to pay: ${R(Math.max(0,r2x((+o.total||0)-due)))}.`:""}`,
+        short:`Impala Handcrafted: order ${o.no} is ready to collect at our store.` }
+        :{ t:"Your order is on its way", long:`Hi ${n}, ${o.driver&&!/^your /i.test(o.driver)?o.driver:"our driver"} is on the way with your order ${o.no}${o.eta?`, arriving around ${o.eta}`:""}. Please make sure someone is home to receive the frozen items.${!o.paid&&o.payment==="ondelivery"?` Amount to pay on delivery: ${R(Math.max(0,r2x((+o.total||0)-due)))}.`:""}`,
+        short:`Impala Handcrafted: order ${o.no} is on its way${o.eta?`, arriving around ${o.eta}`:""}. Please have someone home.` },
+      done:{ t:coll?"Order collected":"Order delivered", long:`Hi ${n}, your order ${o.no} was ${coll?"collected":"delivered"}${doneAt?` at ${hm(doneAt.at)}`:""}${o.receivedBy?` and received by ${o.receivedBy}`:""}. Thank you for shopping with Impala Handcrafted. If anything is not right, please tell us within 24 hours and we will fix it.`,
+        short:`Impala Handcrafted: order ${o.no} ${coll?"collected":"delivered"}${doneAt?` at ${hm(doneAt.at)}`:""}. Thank you! Problem? Tell us within 24 hours.` } }[stage];
+    if(!L) return null;
+    if(ch==="sms") return {title:L.t,text:L.short};
+    if(ch==="email") return {title:L.t,subject:`${L.t}: order ${o.no}`,text:`${L.long}\n\nImpala Handcrafted\n${SETTINGS.phone||""}`.trim()};
+    return {title:L.t,text:L.long}; };
+  PRE.href=function(o,stage,ch){ const c=o.customer||{}, m=PRE.msg(o,stage,ch); if(!m) return "";
+    if(ch==="wa") return waNumber(c.phone)?waHref(c.phone,m.text):"";
+    if(ch==="sms") return waNumber(c.phone)?`sms:+${waNumber(c.phone)}?&body=${encodeURIComponent(m.text)}`:"";
+    return c.email?`mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.text)}`:""; };
+  // Customer: choose how to hear from us. The choice travels with each order.
+  const prefs=()=>{ const p=Array.isArray(state.msgBy)?state.msgBy.filter(k=>CH[k]):[]; return p.length?p:["wa"]; };
+  { const s0=store.get()||{}; state.msgBy=Array.isArray(s0.msgBy)?s0.msgBy:["wa"]; const sv=save; save=function(){ sv(); const v=store.get()||{}; v.msgBy=prefs(); store.set(v); }; }
+  if(!BO){
+    const ow0=orderWhen; orderWhen=function(){ const w=ow0.apply(this,arguments); return {...w,msgBy:prefs()}; };
+    PRE.prefCard=()=>`<div class="gut" style="padding-bottom:16px"><div class="pickup"><b>Order messages</b><span>We message you when your order is confirmed, packed, on its way and delivered. Choose how:</span>
+        <div class="prechips" role="group" aria-label="How to send my order messages" style="margin-top:10px">${Object.entries(CH).map(([k,l])=>`<button type="button" data-premsgby="${k}" aria-pressed="${prefs().includes(k)}">${l}</button>`).join("")}</div>
+        <span class="muted" style="font-size:13px;margin-top:8px">To ${esc((state.member&&state.member.phone)||"your mobile number")}${state.member&&state.member.email?` and ${esc(state.member.email)}`:""}. These are about your orders only, not advertising.</span></div></div>`;
+    const acc0=views.account; views.account=function(){ const h=acc0.apply(this,arguments); try{ if(isVisitor()||STAFF) return h; return h+PRE.prefCard(); }catch(e){ return h; } };
+    document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest("[data-premsgby]"); if(!b) return; const k=b.dataset.premsgby; let p=prefs();
+      p=p.includes(k)?p.filter(x=>x!==k):[...p,k]; if(!p.length) return toast("Keep at least one, so we can reach you about your order"); state.msgBy=p; save(); render(true); });
+  }
+  // Staff: one tap opens the right message for the order's stage, ready to send, and the order remembers it was sent.
+  PRE.msgRow=function(o){ const stage=STAGE[o.status]; if(!stage) return ""; const ref=`${o.uid||""}|${o.no}`, want=Array.isArray(o.msgBy)&&o.msgBy.length?o.msgBy:["wa"];
+    const sent=(Array.isArray(o.msgLog)?o.msgLog:[]).filter(m=>m.stage===stage);
+    const links=Object.keys(CH).map(k=>{ const h=PRE.href(o,stage,k); return h?`<a class="${want.includes(k)?"pref":""}" target="_blank" rel="noopener" href="${esc(h)}" data-premsgsend="${esc(ref)}|${stage}|${k}">${CH[k]}</a>`:""; }).join("");
+    if(!links) return "";
+    return `<div class="premsg"><span><b>Tell the customer: ${esc(STAGE_NAME[stage].toLowerCase())}</b><br><small>Customer asked for ${esc(want.map(k=>CH[k]).join(" and "))}. The message opens ready to send.</small></span>
+      <div class="prerow">${links}</div>${sent.length?`<small>✓ Sent by ${esc(sent.map(m=>`${CH[m.ch]||m.ch} ${hm(m.at)}`).join(", "))}</small>`:""}</div>`; };
+  document.addEventListener("click",e=>{ const a=e.target.closest&&e.target.closest("[data-premsgsend]"); if(!a) return; const [uid,no,stage,ch]=a.dataset.premsgsend.split("|");
+    setTimeout(()=>staffPatch(uid,no,o=>({msgLog:[...(Array.isArray(o.msgLog)?o.msgLog:[]),{stage,ch,at:new Date().toISOString(),by:(typeof staffName==="function"&&staffName())||"Staff"}].slice(-20)})),300); });
+
+  // ---------- Put 3 and 4 on the order cards ----------
+  const OLD_WA=/<a class="btn outline" target="_blank" rel="noopener" href="https:\/\/wa\.me\/[^"]*">WhatsApp customer<\/a>/g;
+  const oc0=orderCard; orderCard=function(o,staff){ let h=oc0.apply(this,arguments); try{ const i=h.indexOf('<div class="obtns">'); if(i<0) return h;
+      const add=PRE.soldBox(o,!!staff)+(staff?PRE.msgRow(o):""); if(staff&&PRE.msgRow(o)) h=h.replace(OLD_WA,"");
+      const j=h.indexOf('<div class="obtns">'); return h.slice(0,j)+add+h.slice(j); }catch(e){ return h; } };
+  const dc0=driverCard; driverCard=function(o){ let h=dc0.apply(this,arguments); try{ const ref=`${o.uid}|${o.no}`; const row=PRE.msgRow(o); if(row) h=h.replace(OLD_WA,"");
+      const sold=o.status==="received"?`<button class="btn outline block" type="button" data-presoldopen="${esc(ref)}">An item is sold out</button>`:"";
+      const pick=o.status==="received"&&(Array.isArray(o.swaps)&&o.swaps.length)?`<p class="osmall"><b>If sold out, the customer chose:</b>${o.swaps.map(s=>`<br>${esc(s.item)}: ${esc(s.choice)}`).join("")}</p>`:"";
+      const i=h.indexOf('<div class="drvbtns">'); if(i<0) return h; return h.slice(0,i)+pick+PRE.soldBox(o,true)+sold+row+h.slice(i); }catch(e){ return h; } };
+  if(!BO){ const tr0=views.track; views.track=function(){ const h=tr0.apply(this,arguments); try{ const o=myOrders().find(x=>x.no===state.trackNo)||activeOrders()[0]||[...myOrders()].pop(); const box=o?PRE.soldBox(o,false):""; if(!box) return h;
+      const i=h.indexOf("</section>"); return i<0?h+`<div class="gut">${box}</div>`:h.slice(0,i+10)+`<div class="gut">${box}</div>`+h.slice(i+10); }catch(e){ return h; } }; }
+}
 
 render();
 </script>
