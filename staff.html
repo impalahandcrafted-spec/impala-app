@@ -6705,6 +6705,56 @@ if(!window.IMPALA_BACKOFFICE){
   }
 }
 
+/* ihBlendPics: smoothie blend pictures (the blend's fruit bags in a row, plus signs, name and share under each).
+   Drawn from the fruit bag photos already in the app, straight from each blend's recipe (p.comp). */
+(function(){
+  const F={"Mango":["mango","#F2952B"],"Pineapple":["pineapples","#F3CF45"],"Banana":["banana","#EAD98F"],
+    "Strawberry":["strawberries","#E0353B"],"Blueberry":["blueberries","#4B5C9E"],"Raspberry":["raspberries","#D9486A"],
+    "Blackberry":["blackberries","#3B2A45"],"Green Kiwi":["greenkiwi","#8DB843"],"Gold Kiwi":["goldkiwi","#E3C63A"],
+    "Kiwi":["greenkiwi","#8DB843"],"Green/Gold Kiwi":["greenkiwi","#8DB843"],
+    "Avocado":["avocados","#B7C96A"],"Dragon Fruit":["dragonfruit","#C9368B"],"Cranberry":["cranberries","#B8202F"],
+    "Sweet Cherry":["sweetcherries","#8E1F33"],"Red Currant":["redcurrants","#D72E33"],"Black Currant":["blackcurrants","#5A3560"],
+    "Spanspek":["spanspek","#F2A766"],"Sweet Melon":["sweetmelon","#CFE08A"],"Red Papino":["papaya","#EE7B4B"],
+    "Black Fig":["blackfigs","#6B3A5B"],"Gooseberry":["gooseberries","#E9A52B"]};
+  const fl=document.createElement("link"); fl.rel="stylesheet";
+  fl.href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap"; document.head.appendChild(fl);
+  const st=document.createElement("style");
+  st.textContent='.pack.blendpic{background:#fff;font-family:"Barlow Condensed","Arial Narrow",sans-serif;color:#222}'
+    +'.blendpic>img{position:absolute;height:auto}'
+    +'.blendpic .bp-pill{position:absolute;left:50%;top:5cqw;transform:translateX(-50%);background:#111;color:#fff;font-weight:600;letter-spacing:.375cqw;font-size:3.75cqw;line-height:1.2;padding:1cqw 3.25cqw;border-radius:5cqw;white-space:nowrap;text-transform:uppercase}'
+    +'.blendpic .bp-t{position:absolute;text-align:center;font-weight:600;line-height:1.05;text-transform:uppercase;white-space:nowrap}'
+    +'.blendpic .bp-t b{display:block;font-weight:700;line-height:1.1}'
+    +'.blendpic .bp-d{display:inline-block;border-radius:50%;vertical-align:.1em}'
+    +'.blendpic .bp-p{position:absolute;border-radius:50%;background:#111;color:#fff;font-weight:600;text-align:center}';
+  document.head.appendChild(st);
+  const u=v=>(v/8).toFixed(2)+"cqw";
+  function blendPic(p,n){
+    if(!p.comp) return "";
+    const parts=[];
+    for(const s of String(p.comp).split(" · ")){
+      const i=s.lastIndexOf(" "), nm=s.slice(0,i), f=F[nm];
+      if(i<0||!f||!IMG["bag_"+f[0]]) return "";
+      parts.push([nm,s.slice(i+1),IMG["bag_"+f[0]],f[1]]);
+    }
+    const k=parts.length; if(!k) return "";
+    const col=Math.min(262,776/k), bw=col-10, bh=bw*610/380, f=col/262, x0=(800-col*k)/2;
+    const top=k>3?120+(560-(bh+150*f))/2:130;
+    let h="";
+    parts.forEach((q,i)=>{
+      const x=x0+i*col;
+      h+=`<img src="${q[2]}" alt="" style="left:${u(x+5)};top:${u(top)};width:${u(bw)}">`
+        +`<span class="bp-t" style="left:${u(x)};width:${u(col)};top:${u(top+bh+26*f)};font-size:${u(Math.max(22,34*f))};letter-spacing:${u(f)}"><span class="bp-d" style="background:${q[3]};width:${u(18*f)};height:${u(18*f)};margin-right:${u(7*f)}"></span>${esc(q[0])}<b style="font-size:${u(Math.max(34,54*f))}">${esc(q[1])}</b></span>`;
+      if(i){ const d=54*f; h+=`<span class="bp-p" style="left:${u(x-d/2)};top:${u(top+bh/2-d/2)};width:${u(d)};height:${u(d)};font-size:${u(50*f)};line-height:${u(46*f)}">+</span>`; }
+    });
+    return `<div class="pack blendpic" role="img" aria-label="${esc(p.name)} smoothie blend: ${esc(p.comp)}">${h}<span class="bp-pill">${esc(p.name)} · Smoothie blend</span>${n>1?`<span class="boxbadge">Box of ${n}</span>`:""}</div>`;
+  }
+  const old=pack;
+  pack=function(p,g,n){
+    if(p&&p.cat==="smoothie"&&!IMG["bag_"+p.id]){ const h=blendPic(p,n); if(h) return h; }
+    return old.apply(this,arguments);
+  };
+})();
+
 
 // ---- Back office ---- (v1)
 // The staff app. It is the same app and the same shop data as the customer app, opened from staff.html.
