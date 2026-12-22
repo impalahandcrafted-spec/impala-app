@@ -1426,7 +1426,7 @@ const boxN=g=>g===1000?12:20;
 const roundR=x=>Math.round(x); // prices rounded to the nearest R1
 let BIZ_PRICES={}, bizPricesRef=null;
 const boxKeyOf=(p,g,n)=>p.cat==="crisps"?`${p.id}@${g}`:`${p.id}@${g}@${n}`;
-const normalPrice=(p,g=defG(p),n=1)=>p.price==null?null:isMix(p)?r2(roundR(p.price*g/500)*n):isFruit(p)?r2((g===350?p.price:roundR(p.price*g/350))*n):r2(p.price*1.15*g);
+const normalPrice=(p,g=defG(p),n=1)=>p.price==null?null:ihShopPrice(p,g)!=null?r2(ihShopPrice(p,g)*(isFruit(p)?n:g)):isMix(p)?r2(roundR(p.price*g/500)*n):isFruit(p)?r2((g===350?p.price:roundR(p.price*g/350))*n):r2(p.price*1.15*g);
 const BIZ_BASE={avocados:31,bananaberries:37,banana:21,blackberries:40,blackcurrants:46,blueberries:30,sweetcherries:80,cranberries:52,dragonfruit:40,blackfigs:30,goldkiwi:32,gooseberries:40,greenkiwi:32,mango:40,mixedberries:32,pineapples:36,raspberries:40,redcurrants:44,papaya:30,sourcherries:64,spanspek:30,strawberries:26,sweetmelon:30};
 const BIZ_CRISP=17.5, BIZ_VAT_PCT=15;
 const bizNormal=(p,g=defG(p),n=1)=>{ if(p.price==null) return null; if(p.cat==="crisps") return r2(BIZ_CRISP*(100+BIZ_VAT_PCT)/100*g); if(isMix(p)) return r2(roundR(p.price/1.3*g/500)*n); if(isFruit(p)){ const b=BIZ_BASE[p.id]!=null?BIZ_BASE[p.id]:r2(p.price/1.3); return r2(roundR(b*g/400)*n); } return normalPrice(p,g,n); };
@@ -6755,6 +6755,101 @@ if(!window.IMPALA_BACKOFFICE){
   };
 })();
 
+// ================= Shop prices set by the owner (back office > Shop prices) =================
+// The owner or a manager types the shop price for each berry size, smoothie blend and crisp packet. The prices are kept in
+// prices/shop (everyone can read it, only staff logins can change it), and normalPrice() uses them when they are set.
+// A price left empty uses the price built into the app. Member discounts work on top, as before. Business box prices
+// and grocery products keep their own screens. A "special" is a lower price that ends by itself after its last day.
+var IH_PRICES={prices:{},specials:{},log:[]}, ihPricesRef=null, ihDb=null, IH_COSTS={}, IH_PUI={cat:"fruit",q:"",sp:null,pct:"",confirm:false,costs:false};
+function ihDay(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function ihPriceKey(p,g){ return p.id+"@"+(isFruit(p)?g:1); }
+function ihSpecial(k){ const s=IH_PRICES&&IH_PRICES.specials?IH_PRICES.specials[k]:null; return s&&+s.price>0&&String(s.until||"")>=ihDay()?s:null; }
+function ihSetPrice(k){ const v=IH_PRICES&&IH_PRICES.prices?IH_PRICES.prices[k]:null; return v!=null&&+v>0?+v:null; }
+function ihShopPrice(p,g){ try{ if(!p||p.cat==="grocery"||!IH_PRICES) return null; const k=ihPriceKey(p,g), s=ihSpecial(k); return s?+s.price:ihSetPrice(k); }catch(e){ return null; } }
+function ihBuiltIn(p,g){ return isMix(p)?roundR(p.price*g/500):isFruit(p)?(g===350?p.price:roundR(p.price*g/350)):r2(p.price*1.15); }
+function ihRoundPrice(p,v){ return isFruit(p)?Math.max(1,Math.round(v)):Math.max(.05,Math.round(v*20)/20); }
+function ihPriceRows(){ const ui=IH_PUI, q=ui.q.trim().toLowerCase(), out=[], hit=p=>p.name.toLowerCase().includes(q);
+  if(q||!["own","biz"].includes(ui.cat)) for(const p of PRODUCTS){ if(p.cat==="grocery"||p.price==null) continue; if(q?!hit(p):!(ui.cat==="fruit"?inCat(p,"fruit"):p.cat===ui.cat)) continue;
+    for(const [g,l] of (isFruit(p)?sizesFor(p):[[1,"120g bag"]])){ const k=ihPriceKey(p,g), base=ihBuiltIn(p,g), set=ihSetPrice(k); out.push({kind:"shop",p,g,k,name:`${p.name} ${l}`,base,set,now:set!=null?set:base,sp:ihSpecial(k),cost:IH_COSTS[k]}); } }
+  if(q||ui.cat==="own") for(const p of PRODUCTS){ if(p.cat!=="grocery"||(q&&!hit(p))) continue;
+    if(p.own) out.push({kind:"own",p,k:"own:"+p.id,name:`${p.name} ${p.size||""}`.trim(),base:null,set:r2(+p.sell),now:r2(+p.sell),cost:IH_COSTS[p.id+"@1"]});
+    else for(const [f,l] of [["price","supermarket price"],["mp","member price"]]){ const k=`groc:${p.id}:${f}`, base=r2(+p[f]), set=ihSetPrice(k); out.push({kind:"groc",p,f,k,name:`${p.name} ${p.size||""} · ${l}`,base,set,now:set!=null?set:base,cost:f==="mp"?IH_COSTS[p.id+"@1"]:null,noProfit:f!=="mp"}); } }
+  if(ui.cat==="biz"&&!q) for(const p of PRODUCTS){ if(p.cat==="grocery"||p.price==null) continue;
+    for(const [g,n,l] of boxOptionsAll(p)){ const bk=boxKeyOf(p,g,n), base=r2(bizNormal(p,g,n)), o=+BIZ_PRICES[bk], set=o>0?r2(o):null, c=+IH_COSTS[ihPriceKey(p,isFruit(p)?g:1)];
+      out.push({kind:"biz",p,bk,k:"biz:"+bk,name:`${p.name} · ${l}`,base,set,now:set!=null?set:base,cost:c>0?r2(c*(isFruit(p)?n:g)):null}); } }
+  return out; }
+// Built-in groceries (when they are switched on): the owner's supermarket and member prices replace the built-in ones.
+function ihApplyGroc(){ try{ for(const p of PRODUCTS){ if(p.cat!=="grocery"||p.own) continue; if(p.ih0==null) p.ih0=[p.price,p.mp];
+    const a=ihSetPrice(`groc:${p.id}:price`), b=ihSetPrice(`groc:${p.id}:mp`); p.price=a!=null?a/1.15:p.ih0[0]; p.mp=b!=null?b:p.ih0[1]; } }catch(e){} }
+// Own-added products keep their price in settings/products, business boxes in prices/business: the same places as before.
+async function ihSaveOther(list){ if(!ihDb) throw new Error("offline"); const at=new Date().toISOString();
+  const own=list.filter(([x])=>x.kind==="own"), biz=list.filter(([x])=>x.kind==="biz");
+  if(own.length){ const ref=ihDb.doc("settings/products"), s=await ref.get(), d=s&&s.exists?s.data():null, items={...(d&&d.items&&typeof d.items==="object"?d.items:{})};
+    for(const [x,v] of own){ if(!items[x.p.id]) throw new Error("gone"); items[x.p.id]={...items[x.p.id],price:v}; }
+    await ref.set({...(d||{}),items,updatedAt:at}); for(const [x,v] of own){ x.p.sell=v; x.p.price=v/1.15; } try{ localStorage.setItem("impala-own-products",JSON.stringify(items)); }catch(e){} }
+  if(biz.length){ const next={...BIZ_PRICES}; for(const [x,v] of biz) v==null?delete next[x.bk]:next[x.bk]=v; await (bizPricesRef||ihDb.doc("prices/business")).set({boxes:next,updatedAt:at}); BIZ_PRICES=next; } }
+function ihApplyPrices(d){ const ob=x=>x&&typeof x==="object"&&!Array.isArray(x)?x:{}; IH_PRICES={prices:ob(d&&d.prices),specials:ob(d&&d.specials),log:d&&Array.isArray(d.log)?d.log:[]}; ihApplyGroc(); }
+async function ihSavePrices(next,entries){ if(!ihPricesRef){ toast("Prices can only be changed when this device is online"); return false; }
+  const who=(typeof staffName==="function"&&staffName())||"Staff", at=new Date().toISOString();
+  const doc={prices:next.prices||IH_PRICES.prices,specials:next.specials||IH_PRICES.specials,log:[...IH_PRICES.log,...entries.map(e=>({...e,at,by:who}))].slice(-150),updatedAt:at};
+  try{ await ihPricesRef.set(doc); ihApplyPrices(doc); try{ localStorage.setItem("impala-shop-prices",JSON.stringify({prices:doc.prices,specials:doc.specials})); }catch(e){} return true; }
+  catch(e){ toast("Couldn't save. Only the owner and managers can change prices."); return false; } }
+try{ const l=JSON.parse(localStorage.getItem("impala-shop-prices")||"null"); if(l) ihApplyPrices(l); }catch(e){}
+(async()=>{ try{ const db=await window.claude?.use?.("db"); if(!db) return; ihDb=db; ihPricesRef=db.doc("prices/shop");
+  ihPricesRef.onSnapshot(s=>{ const d=s.exists?s.data():null, was=JSON.stringify([IH_PRICES.prices,IH_PRICES.specials]); ihApplyPrices(d);
+    try{ localStorage.setItem("impala-shop-prices",JSON.stringify({prices:IH_PRICES.prices,specials:IH_PRICES.specials})); }catch(e){}
+    const typing=/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||""); if(was!==JSON.stringify([IH_PRICES.prices,IH_PRICES.specials])&&!typing&&!state.sheet) render(true); },()=>{}); }catch(e){} })();
+views.shopprices=function(){
+  if(!STAFF||!window.IMPALA_BACKOFFICE) return views.account();
+  const ui=IH_PUI, rows=ihPriceRows(), cats=[...CATS.filter(c=>c[0]!=="grocery"),...(PRODUCTS.some(p=>p.cat==="grocery")?[["own",PRODUCTS.some(p=>p.cat==="grocery"&&!p.own)?"Groceries":"Your own products"]]:[]),["biz","Business boxes"]], money=v=>R(r2(v));
+  if(!ui.costs){ ui.costs=true; (async()=>{ try{ const db=await window.claude?.use?.("db"), s=await db.doc("staffonly/buying").get(), d=s&&s.exists?s.data():null; IH_COSTS=d&&d.costs&&typeof d.costs==="object"?d.costs:{}; if(state.tab==="shopprices"&&!/^(INPUT|SELECT)$/.test((document.activeElement||{}).tagName||"")) render(true); }catch(e){} })(); }
+  const row=x=>{ const sells=x.sp?+x.sp.price:x.now, pr=x.cost!=null&&+x.cost>0?r2(sells-x.cost):null, open=ui.sp===x.k;
+    return `<div class="bo-cust"><div class="bo-cmain"><b>${esc(x.name)}</b><span class="muted">${x.kind==="own"?"A product you added":`${x.kind==="biz"?"Built-in box price":"Built-in price"} ${money(x.base)}${x.set!=null?` · your price ${money(x.set)}`:""}`}${x.sp?` · <b>special ${money(+x.sp.price)} until ${esc(x.sp.until)}</b>`:""}</span>
+        <span class="muted">${x.noProfit?"Shown to customers as the price they would pay elsewhere":pr!=null?`Cost ${money(+x.cost)} · profit ${money(pr)} (${sells?Math.round(pr/sells*100):0}%)${pr<=0?" · <b class=\"bo-late\">you lose money at this price</b>":""}`:"No cost price yet (add it under Suppliers and buying to see profit)"}</span></div>
+      <div class="bo-buyin"><label>${x.kind==="biz"?"Box price (R)":"Shop price (R)"}<input class="drvin" inputmode="decimal" autocomplete="off" data-shp="${esc(x.k)}" value="${x.set!=null?esc(String(x.set)):""}" placeholder="${x.base!=null?esc(String(x.base)):""}"></label>
+        ${x.kind==="shop"?`<button class="btn outline" style="align-self:end" data-shpsp="${esc(x.k)}">${x.sp?"Change special":"Special price"}</button>`:""}</div>
+      ${open?`<form id="shpSpForm" class="fields" data-fk="shpsp-${esc(x.k)}" novalidate><div class="bo-buyin"><label for="shp-sp">Special price (R)<input class="drvin" id="shp-sp" inputmode="decimal" autocomplete="off" value="${x.sp?esc(String(x.sp.price)):""}"></label><label for="shp-until">Last day<input class="drvin" id="shp-until" type="date" min="${ihDay()}" value="${x.sp?esc(x.sp.until):""}"></label></div>
+        <p id="bo-err" class="warn" hidden></p><div class="drvbtns"><button class="btn block" type="submit">Save special</button>${x.sp?`<button class="btn outline block" type="button" data-shpspclear="${esc(x.k)}">End special now</button>`:""}</div></form>`:""}</div>`; };
+  return `<div class="stack gut">${back()}
+    <div><h1>Shop prices</h1><p class="muted">Every price in the shop is here: berries, crisps, smoothie blends, products you added and business boxes. Type the price customers pay for each product and size. It saves when you leave the box and shows in the shop straight away. Empty the box to go back to the built-in price. Member discounts still come off these prices.</p></div>
+    ${!ihPricesRef?`<p class="warn">Prices can only be changed when this device is online.</p>`:""}
+    <input id="shpSearch" class="drvin" type="search" placeholder="Search products" value="${esc(ui.q)}" autocomplete="off">
+    ${ui.q.trim()?"":`<div class="chips">${cats.map(([c,l])=>`<button class="chip" data-shpcat="${c}" aria-pressed="${ui.cat===c}">${l}</button>`).join("")}</div>`}
+    ${rows.map(row).join("")||`<p class="muted">No products found.</p>`}
+    ${rows.length&&!ui.q.trim()?`<h2>Change this whole group</h2><p class="muted">Raise or lower every price in ${esc((cats.find(c=>c[0]===ui.cat)||["","this group"])[1])} by a percent. Use a minus for lower, for example -5.</p>
+      <div class="bo-buyin"><label for="shpPct">Percent<input class="drvin" id="shpPct" inputmode="decimal" autocomplete="off" value="${esc(ui.pct)}" placeholder="e.g. 8"></label><button class="btn" style="align-self:end" id="shpPctApply">${ui.confirm?"Tap again to change them all":"Change all"}</button></div>`:""}
+    <p class="note" style="text-align:left">Crisps: the price is for one 120g packet, VAT included. A box of 18 costs 18 times that. Business box prices are VAT included and only business buyers see them. Orders already placed keep the price they were placed at.</p>
+    <details class="appcard"><summary><b>Price changes</b><span class="muted">${IH_PRICES.log.length?`${IH_PRICES.log.length} saved`:"none yet"}</span></summary><div class="appbody">${[...IH_PRICES.log].reverse().slice(0,40).map(e=>`<div><span>${new Date(e.at).toLocaleDateString("en-ZA",{day:"numeric",month:"short"})} · ${esc(e.by||"")} · ${esc(e.name||e.k||"")}</span><span class="num">${esc(e.what||"")}</span></div>`).join("")||`<div><span>No changes yet</span><span></span></div>`}</div></details></div>`;
+};
+document.addEventListener("change",async e=>{ const k=(e.target.dataset||{}).shp; if(!k||!STAFF) return; let x=ihPriceRows().find(r=>r.k===k);
+  if(!x){ const was=[IH_PUI.cat,IH_PUI.q]; IH_PUI.q=""; for(const c of ["fruit","crisps","smoothie","own","biz"]){ IH_PUI.cat=c; x=ihPriceRows().find(r=>r.k===k); if(x) break; } [IH_PUI.cat,IH_PUI.q]=was; } if(!x) return;
+  const raw=String(e.target.value).trim().replace(",",".").replace(/[^\d.]/g,""), v=raw===""?null:r2(+raw), old=x.set!=null?x.set:"";
+  if(v!=null&&!(v>0&&v<100000)){ e.target.value=old; return toast("Type a price in rands, like 52 or 20.50"); }
+  if(v==null&&x.kind==="own"){ e.target.value=old; return toast("A product you added needs a price"); }
+  if((v==null&&x.set==null)||v===x.set) return;
+  const entry=[{k,name:x.name,what:v==null?`back to built-in ${R(x.base)}`:`${R(x.now)} to ${R(v)}`}]; let ok=false;
+  if(x.kind==="own"||x.kind==="biz"){ try{ await ihSaveOther([[x,v]]); ok=true; ihSavePrices({},entry); }catch(err){ e.target.value=old; toast("Couldn't save. Check that you are online and signed in as owner or manager."); } }
+  else{ const prices={...IH_PRICES.prices}; v==null?delete prices[k]:prices[k]=v; ok=await ihSavePrices({prices},entry); }
+  if(ok){ toast(v==null?`${x.name}: back to ${R(x.base)}`:`${x.name}: now ${R(v)}`); if(!/^(INPUT|SELECT)$/.test((document.activeElement||{}).tagName||"")||document.activeElement===e.target) render(true); } });
+document.addEventListener("input",e=>{ if(e.target.id==="shpPct"){ IH_PUI.pct=e.target.value; IH_PUI.confirm=false; return; } if(e.target.id!=="shpSearch") return; IH_PUI.q=e.target.value; const pos=e.target.selectionStart; render(true); const i=$("#shpSearch"); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch(x){} } });
+document.addEventListener("click",async e=>{ const el=e.target.closest&&e.target.closest("[data-shpcat],[data-shpsp],[data-shpspclear],#shpPctApply"); if(!el||!STAFF) return; e.preventDefault(); const ui=IH_PUI, ds=el.dataset;
+  if(ds.shpcat){ ui.cat=ds.shpcat; ui.sp=null; ui.confirm=false; return render(true); }
+  if(ds.shpsp){ ui.sp=ui.sp===ds.shpsp?null:ds.shpsp; return render(true); }
+  if(ds.shpspclear){ const specials={...IH_PRICES.specials}, x=ihPriceRows().find(r=>r.k===ds.shpspclear); delete specials[ds.shpspclear]; if(await ihSavePrices({specials},[{k:ds.shpspclear,name:x?x.name:ds.shpspclear,what:"special ended"}])){ ui.sp=null; render(true); toast("Special ended"); } return; }
+  const pct=+String(ui.pct).replace(",","."); if(!isFinite(pct)||pct===0||pct<-90||pct>300) return toast("Type a percent, like 8 or -5");
+  if(!ui.confirm){ ui.confirm=true; return render(true); } ui.confirm=false;
+  const rows=ihPriceRows(), prices={...IH_PRICES.prices}, other=[], rnd=x=>x.kind==="shop"||(x.kind==="biz"&&isFruit(x.p))?ihRoundPrice(x.p,x.now*(100+pct)/100):Math.max(.05,Math.round(x.now*(100+pct)/100*20)/20);
+  for(const x of rows) x.kind==="own"||x.kind==="biz"?other.push([x,r2(rnd(x))]):prices[x.k]=r2(rnd(x));
+  if(other.length){ try{ await ihSaveOther(other); }catch(err){ return toast("Couldn't save. Check that you are online and signed in as owner or manager."); } }
+  if(await ihSavePrices({prices},[{k:ui.cat,name:ui.cat==="biz"?"Business boxes":ui.cat==="own"?"Your own products":(CATS.find(c=>c[0]===ui.cat)||["",ui.cat])[1],what:`all ${rows.length} prices ${pct>0?"up":"down"} ${Math.abs(pct)}%`}])){ ui.pct=""; render(true); toast(`${rows.length} prices changed`); } });
+document.addEventListener("submit",async e=>{ if(e.target.id!=="shpSpForm") return; e.preventDefault(); if(!STAFF) return; const k=IH_PUI.sp, x=ihPriceRows().find(r=>r.k===k), err=m=>{ const b=$("#bo-err"); if(b){ b.textContent=m; b.hidden=false; } }; if(!x) return;
+  const v=r2(+String(($("#shp-sp")||{}).value||"").replace(",",".").replace(/[^\d.]/g,"")), until=String(($("#shp-until")||{}).value||"");
+  if(!(v>0)) return err("Type the special price."); if(v>=x.now) return err(`A special must be lower than the normal price of ${R(x.now)}.`); if(!/^\d{4}-\d\d-\d\d$/.test(until)||until<ihDay()) return err("Choose the last day of the special, today or later.");
+  if(await ihSavePrices({specials:{...IH_PRICES.specials,[k]:{price:v,until}}},[{k,name:x.name,what:`special ${R(v)} until ${until}`}])){ IH_PUI.sp=null; render(true); toast(`${x.name}: special ${R(v)} until ${until}`); } });
+// Customers see a small "Special" tag on the picture, with the normal price crossed out, while a special runs.
+try{ const st=document.createElement("style"); st.textContent=".ih-special{position:absolute; left:6px; bottom:6px; z-index:2; background:#b3261e; color:#fff; font-size:10.5px; font-weight:800; line-height:1.2; padding:3px 7px; border-radius:999px; pointer-events:none} .ih-special s{opacity:.85; font-weight:600}"; document.head.appendChild(st);
+  const ihCorners=corners; corners=function(p){ let tag=""; try{ if(p&&p.cat!=="grocery"&&p.price!=null&&!isBusiness()){ const g=isFruit(p)?selSize(p):1, k=ihPriceKey(p,g), s=ihSpecial(k); if(s){ const was=ihSetPrice(k)!=null?ihSetPrice(k):ihBuiltIn(p,g); if(was>+s.price) tag=`<span class="ih-special">Special · <s>${R(was)}</s></span>`; } } }catch(e){} return ihCorners(p)+tag; }; }catch(e){}
+
 
 // ---- Back office ---- (v1)
 // The staff app. It is the same app and the same shop data as the customer app, opened from staff.html.
@@ -6863,7 +6958,7 @@ nav.tabs.bo-nav{grid-template-columns:repeat(var(--bo-n,4),1fr)}
 .bo-key.drv{background:var(--plus)} .bo-key.free{background:#bfe3c8} .bo-key.stale{background:#c9ccd1} .bo-key.home{background:var(--save); border-color:var(--save)}
 `; document.head.appendChild(css);
   try{ document.title="Impala Back Office"; }catch(e){}
-  Object.assign(NAV_NAMES,{bo:"Back office",driver:"Orders",stockmgr:"Stock",addproduct:"Products",team:"Staff",drvmap:"Driver map",hours:"Staff hours",overview:"Today",repteam:"Sales team",repcust:"Customers",repday:"My day",buying:"Buying",proof:"Deliveries",complaints:"Complaints",cashup:"My cash-up",cashbook:"Cash-up"});
+  Object.assign(NAV_NAMES,{bo:"Back office",driver:"Orders",stockmgr:"Stock",addproduct:"Products",team:"Staff",drvmap:"Driver map",hours:"Staff hours",overview:"Today",repteam:"Sales team",repcust:"Customers",repday:"My day",buying:"Buying",shopprices:"Prices",proof:"Deliveries",complaints:"Complaints",cashup:"My cash-up",cashbook:"Cash-up"});
 
   // ---------- Screens ----------
   views.bologin=function(){
@@ -6930,6 +7025,7 @@ nav.tabs.bo-nav{grid-template-columns:repeat(var(--bo-n,4),1fr)}
         item("buying","Suppliers and buying",()=>`${needRows().length} to reorder`),
         item("barcodes","Product barcodes",()=>`${Object.keys(BARCODES).length} linked`),
         item("waiting","Back in stock requests",()=>`${waitingCount()} waiting`),
+        views.shopprices?item("shopprices","Shop prices: set your own",()=>{ const n=Object.keys((IH_PRICES||{}).prices||{}).length; return n?`${n} set`:"built-in prices"; }):"",
         item("bizprices","Business prices",()=>`${Object.keys(BIZ_PRICES).length} set`),
         item("blendreqs","Custom blend requests",()=>`${allBlends().filter(b=>(b.status||"requested")==="requested").length} new`)])}
       ${sec("Customers",[item("members","Members",()=>`${MEMBERS.length}`),
