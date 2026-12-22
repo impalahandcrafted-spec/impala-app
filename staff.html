@@ -1513,6 +1513,7 @@ const TICK_ICON=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const notifyByList=()=>!!(state.member&&waNumber(state.member.phone));
 function syncNotify(){ try{ if(myMemberRef&&state.member) myMemberRef.update({notify:(state.notify||[]).slice(0,80)}).catch(()=>{}); }catch(e){} }
 function notifyBtn(p){
+  return ""; /*ihNoNotifyMe*/
   const on=(state.notify||[]).includes(p.id);
   // No mobile number on file (not a member yet): open a WhatsApp chat to the shop with the request typed in
   if(!notifyByList()&&waNumber(SETTINGS.whatsapp)) return `<a class="oosbtn" target="_blank" rel="noopener" href="${waHref(SETTINGS.whatsapp,`Hi Impala Handcrafted, please let me know on WhatsApp when ${p.name} is back in stock.`)}" aria-label="Ask on WhatsApp to be told when ${esc(p.name)} is back in stock">${BELL_ICON}Notify me</a>`;
